@@ -36,7 +36,39 @@
         "ocena lądowania",
         "synchronizacja z PC"
       ],
-      "meta": "Android 8 lub nowszy · aktualizacje w aplikacji"
+      "meta": "Android 8 lub nowszy · aktualizacje w aplikacji",
+      "en": {
+        "file": "android-en.png",
+        "title": "Pre-flight briefing *in your pocket*",
+        "lead": "Current airport weather, the runway in use, route planning and checklists, and once connected to MSFS a full cockpit on your phone.",
+        "features": [
+          "METAR, TAF and SIGMET",
+          "ATIS read aloud",
+          "runway by wind",
+          "cockpit for MSFS 2024",
+          "3D map with the flight track",
+          "flight logbook"
+        ],
+        "meta": "Android 8 or newer",
+        "shots": [
+          {
+            "src": "../screenshots/android/01-lotniska.png",
+            "caption": "Airports"
+          },
+          {
+            "src": "../screenshots/android/02-odprawa.png",
+            "caption": "METAR"
+          },
+          {
+            "src": "../screenshots/android/03-trasa.png",
+            "caption": "Route"
+          },
+          {
+            "src": "../screenshots/android/04-checklista.png",
+            "caption": "Checklists"
+          }
+        ]
+      }
     },
     {
       "platform": "windows",
@@ -65,7 +97,38 @@
         "analiza lądowania",
         "nakładki dla OBS"
       ],
-      "meta": "Windows 10 i 11 · instalator z aktualizacjami"
+      "meta": "Windows 10 i 11 · instalator z aktualizacjami",
+      "en": {
+        "file": "windows-en.png",
+        "title": "Cockpit, map and logbook *on a second screen*",
+        "lead": "A bridge between MSFS or X-Plane and your phone, and on the computer cockpit-style instruments, a navigation map with weather radar and METARs, landing analysis and 3D flight replay.",
+        "features": [
+          "MSFS 2024 and X-Plane 11/12",
+          "PFD, ND, ECAM/EICAS",
+          "precipitation radar and METAR",
+          "landing analysis",
+          "3D flight replay",
+          "pages for OBS"
+        ],
+        "meta": "Windows 10 and 11 · installer with updates",
+        "shots": [
+          {
+            "src": "../screenshots/windows/01-mapa.png",
+            "caption": "Map with radar and METAR"
+          },
+          {
+            "src": "../screenshots/windows/02-przyrzady.png",
+            "caption": "PFD and ND"
+          },
+          {
+            "src": "../screenshots/windows/04-statystyki.png",
+            "caption": "Achievements"
+          }
+        ]
+      }
     }
-  ]
+  ],
+  "en": {
+    "label": "cockpit, map and logbook for flight simulators"
+  }
 }
