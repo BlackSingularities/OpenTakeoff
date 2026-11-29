@@ -1,12 +1,28 @@
-# OpenTakeoff
+<!-- header:start -->
+<h1 align="center">OpenTakeoff</h1>
 
-<!-- posters:start -->
 <p align="center">
-  <img src="docs/posters/android.png" alt="OpenTakeoff – Android" width="460">
+  <a href="https://redzikowski.com/portfolio/opentakeoff"><img src="docs/readme/icon.png" alt="OpenTakeoff" width="128" height="128"></a>
 </p>
 
-<p align="center"><a href="https://redzikowski.com/portfolio/opentakeoff">redzikowski.com/portfolio/opentakeoff</a></p>
-<!-- posters:end -->
+<p align="center">
+  <strong>Pogoda, lotniska i kokpit dla symulatorów lotu – na telefonie i na drugim ekranie komputera.</strong><br>
+  <em>Weather, airports and a cockpit for flight simulators – on your phone and on a second screen.</em>
+</p>
+
+<p align="center">
+  <a href="https://redzikowski.com/portfolio/opentakeoff"><img alt="download" src="https://img.shields.io/github/v/release/BlackSingularities/OpenTakeoff?label=download&color=fe7d37&filter=v*"></a>
+  <a href="https://buycoffee.to/adamredzikowski"><img alt="support buycoffee.to" src="https://img.shields.io/badge/support-buycoffee.to-ff5f5f"></a>
+  <img alt="Windows 10+" src="https://img.shields.io/badge/Windows-10%2B-0078D4">
+  <img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-34A853">
+</p>
+
+<p align="center">
+  <img src="docs/readme/screenshot-1.webp" alt="Kokpit na telefonie: PFD, autopilot i parametry przelotu na zniżaniu" width="260">
+  <img src="docs/readme/screenshot-2.webp" alt="Mapa ruchomej trasy nad Warszawą z planem lotu i lotniskami" width="260">
+  <img src="docs/readme/screenshot-3.webp" alt="EPWA Chopin: pogoda, wiatr na pasach i częstotliwości radiowe" width="260">
+</p>
+<!-- header:end -->
 
 **Projekt i wykonanie: [redzikowski.com](https://redzikowski.com)**
 
@@ -207,3 +223,13 @@ Without secrets the APK is signed with the debug key. To keep updates on a fixed
 ---
 
 <a href="https://buycoffee.to/adamredzikowski" target="_blank"><img src="https://buycoffee.to/static/img/share/share-button-dark--pl.png" style="width: 351px; height: 92px" width="351" height="92" alt="Postaw kawę dla adamredzikowski na buycoffee.to"></a>
+
+## Plakaty
+
+<!-- posters:start -->
+<p align="center">
+  <img src="docs/posters/android.png" alt="OpenTakeoff – Android" width="460">
+</p>
+
+<p align="center"><a href="https://redzikowski.com/portfolio/opentakeoff">redzikowski.com/portfolio/opentakeoff</a></p>
+<!-- posters:end -->
