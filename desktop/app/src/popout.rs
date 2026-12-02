@@ -141,6 +141,17 @@ pub fn close_all() {
     }
 }
 
+/// Utrata karty graficznej: zapamiętuje i usuwa okna; [`restore`] otworzy je na nowo.
+pub fn release() {
+    if ST.with(|s| s.borrow().pops.is_empty()) {
+        return;
+    }
+    remember();
+    close_all();
+    let old = ST.with(|s| std::mem::take(&mut s.borrow_mut().pops));
+    drop(old);
+}
+
 /// Co 100 ms: obraz w każdym otwartym oknie; zmiana położenia zapisuje się najwyżej co 2 s.
 pub fn tick() {
     if ST.with(|s| s.borrow().pops.is_empty()) {

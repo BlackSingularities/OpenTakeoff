@@ -1,3 +1,7 @@
+## 3.12.3
+
+- Windows: program nie kończy już pracy awarią „WGPU surface validation error in get_current_texture”, gdy system odbierze mu kartę graficzną (reset lub aktualizacja sterownika, brak pamięci GPU przy symulatorze). Okna powstają po chwili na nowo w tym samym miejscu, razem z nakładkami i przyrządami w osobnych oknach, a połączenie z telefonem i nagrywanie lotu trwają dalej.
+
 ## 3.12.2
 
 - Android: pasek „Lot na żywo” nad zakładkami nie ucina już tekstu przy powiększonej czcionce systemowej. Rośnie razem z tekstem, a pusty wiersz z nazwą samolotu znika.

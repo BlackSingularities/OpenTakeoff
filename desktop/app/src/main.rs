@@ -15,6 +15,7 @@ mod commands;
 mod feedback;
 mod flightplan;
 mod fmt;
+mod gpu;
 mod host;
 mod instruments;
 mod map;
@@ -377,6 +378,7 @@ fn main() {
         let mut last_frame = Instant::now();
         timer.start(slint::TimerMode::Repeated, Duration::from_millis(50), move || {
             let Some(ui) = w.upgrade() else { return };
+            gpu::tick(&ui);
             tick += 1;
             let dt = last_frame.elapsed().as_secs_f64();
             last_frame = Instant::now();
@@ -549,7 +551,7 @@ fn main() {
             quit();
         });
     }
-    slint::run_event_loop_until_quit().expect("pętla zdarzeń");
+    gpu::run(&ui);
     state().borrow().host.shutdown();
     log::info("Koniec pracy");
 }
@@ -562,6 +564,7 @@ fn cmd_by_name(id: &str, arg: &str) {
 }
 
 fn quit() {
+    gpu::quitting();
     overlays::close_all();
     popout::close_all();
     save();

@@ -807,6 +807,19 @@ pub fn close_all() {
     }
 }
 
+/// Utrata karty graficznej: usuwa okna nakładek; [`apply`] utworzy je na nowo.
+pub fn release() {
+    close_all();
+    let old = OV.with(|o| {
+        let mut o = o.borrow_mut();
+        o.landing_shown = None;
+        o.stream_visible = false;
+        o.overlay_visible = false;
+        (o.landing.take(), o.stream.take(), o.overlay.take())
+    });
+    drop(old);
+}
+
 fn set_bool(v: &str) -> bool {
     v == "1" || v == "true"
 }

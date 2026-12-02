@@ -111,6 +111,20 @@ fn forget_later() {
     });
 }
 
+/// Chowa otwarte okno zgłoszenia na czas odtwarzania grafiki; true – było widoczne.
+pub fn hide_open() -> bool {
+    WINDOW.with(|w| w.borrow().as_ref().is_some_and(|w| w.window().is_visible() && w.hide().is_ok()))
+}
+
+/// Pokazuje z powrotem okno schowane przez [`hide_open`] (z wpisaną treścią).
+pub fn show_open() {
+    WINDOW.with(|w| {
+        if let Some(w) = w.borrow().as_ref() {
+            let _ = w.show();
+        }
+    });
+}
+
 /// Formularz „Zgłoś błąd lub sugestię”.
 pub fn open_form() {
     show(None);
