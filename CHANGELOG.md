@@ -1,3 +1,7 @@
+## 3.12.4
+
+- Windows: gdy program nie może się uruchomić (np. brak sterownika karty graficznej po instalacji Windows), nie znika już bez słowa. Pokazuje okienko z przyczyną błędu, najczęstszymi rozwiązaniami i ścieżką do dziennika programu, a jednym kliknięciem otwiera folder z plikiem opentakeoff.log do dołączenia do zgłoszenia.
+
 ## 3.12.3
 
 - Windows: program nie kończy już pracy awarią „WGPU surface validation error in get_current_texture”, gdy system odbierze mu kartę graficzną (reset lub aktualizacja sterownika, brak pamięci GPU przy symulatorze). Okna powstają po chwili na nowo w tym samym miejscu, razem z nakładkami i przyrządami w osobnych oknach, a połączenie z telefonem i nagrywanie lotu trwają dalej.

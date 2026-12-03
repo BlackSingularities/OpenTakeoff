@@ -228,3 +228,68 @@ impl Tray {
 }
 
 static QUIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Okno programu narysowało się choć raz – od tej pory awarię zgłasza raport przy następnym starcie.
+static DRAWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Awaria, zanim okno pokaże się po raz pierwszy (karta graficzna, antywirus), kończyła program bez
+/// żadnego komunikatu – raport o błędzie ma własne okno, którego wtedy nie da się narysować. Zwykłe
+/// okienko Windows mówi wtedy, co się stało, i prowadzi do dziennika programu.
+pub fn install_startup_crash_dialog() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        previous(info);
+        // Awaria w wątku pobocznym nie kończy programu
+        if DRAWN.load(std::sync::atomic::Ordering::SeqCst) || std::thread::current().name() != Some("main") {
+            return;
+        }
+        let reason = info
+            .payload()
+            .downcast_ref::<&str>()
+            .map(|s| s.to_string())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned())
+            .unwrap_or_default();
+        let reason: String = reason.chars().take(300).collect();
+        // Własny wątek: pętla komunikatów okienka na wątku głównym obsługiwałaby w trakcie awarii okna winit
+        let _ = std::thread::spawn(move || startup_crash_dialog(&reason)).join();
+    }));
+}
+
+/// Pierwsza klatka okna: od teraz awarie zgłasza raport o błędzie programu.
+pub fn watch_first_frame(ui: &AppWindow) {
+    if ui
+        .window()
+        .set_rendering_notifier(|state, _| {
+            if matches!(state, slint::RenderingState::AfterRendering) {
+                DRAWN.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+        })
+        .is_err()
+    {
+        // Renderer bez powiadomień – nie wiadomo, czy okno się narysowało; zostaje sam raport o błędzie
+        DRAWN.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+fn startup_crash_dialog(reason: &str) {
+    use opentakeoff_core::lang::tr;
+    use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_ICONERROR, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO};
+    let log = opentakeoff_core::log::file();
+    let mut text = String::from(tr("OpenTakeoff nie mógł się uruchomić i zostanie zamknięty."));
+    if !reason.is_empty() {
+        text.push_str("\n\n");
+        text.push_str(&opentakeoff_core::trf!("Błąd: {reason}"));
+    }
+    text.push_str("\n\n");
+    text.push_str(tr("Najczęstsze przyczyny: brak sterownika karty graficznej (po instalacji Windows działa tylko sterownik podstawowy – zainstaluj sterownik ze strony NVIDIA, AMD lub Intel) albo program antywirusowy, który blokuje OpenTakeoff (sprawdź kwarantannę i dodaj folder programu do wyjątków)."));
+    text.push_str("\n\n");
+    text.push_str(&opentakeoff_core::trf!("Dziennik programu: {path}", path = log.display()));
+    text.push_str("\n\n");
+    text.push_str(tr("Otworzyć folder z dziennikiem? Dołącz plik opentakeoff.log do zgłoszenia błędu."));
+    let text = HSTRING::from(text);
+    let caption = HSTRING::from(tr("OpenTakeoff – błąd uruchomienia"));
+    let answer = unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(caption.as_ptr()), MB_YESNO | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND) };
+    if answer == IDYES {
+        let _ = std::process::Command::new("explorer").arg(format!("/select,{}", log.display())).spawn();
+    }
+}

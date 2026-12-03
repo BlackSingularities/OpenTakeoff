@@ -235,6 +235,8 @@ fn main() {
     let settings = Settings::load();
     let code = lang::init(&settings.language);
     feedback::install("opentakeoff", "OpenTakeoff", opentakeoff_core::version(), opentakeoff_core::paths::cache(), || lang::current() == "pl", true);
+    // Awaria przed pierwszym narysowaniem okna: komunikat Windows zamiast cichego zamknięcia
+    win::install_startup_crash_dialog();
     // Jedna kopia programu: druga tylko pokazuje okno pierwszej
     // Tryb zrzutów (diagnostyka) działa obok uruchomionego programu
     if std::env::var_os("OPENTAKEOFF_SNAPSHOT").is_none() && !win::single_instance() {
@@ -262,6 +264,7 @@ fn main() {
     let host = host::Host::start(sim, settings.sim_kind as i64, &settings.xplane_host, (settings.remote_host.as_str(), settings.remote_token.as_str()), settings.look_sensitivity, settings.record_flights, settings.interval_ms());
     host.set_sync_enabled(settings.auto_sync);
     let ui = AppWindow::new().expect("okno");
+    win::watch_first_frame(&ui);
     // Tłumaczenia .slint Slint rejestruje dopiero przy pierwszym komponencie (wcześniej wybór języka
     // kończy się błędem NoTranslationsBundled), a sam dobiera je wtedy z języka Windows. Dlatego wybór
     // po utworzeniu okna; polski to język źródłowy – pusty kod przywraca teksty z plików .slint.

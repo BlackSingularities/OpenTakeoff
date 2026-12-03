@@ -5454,3 +5454,21 @@ msgstr "Diario sincronizado con el ordenador del simulador: recibidos {r}, envia
 
 msgid "Loty nagrywa komputer z symulatorem – dziennik synchronizuje się z nim sam"
 msgstr "Los vuelos los graba el ordenador con el simulador: el diario se sincroniza con él solo"
+
+msgid "OpenTakeoff nie mógł się uruchomić i zostanie zamknięty."
+msgstr "OpenTakeoff no ha podido iniciarse y se cerrará."
+
+msgid "Błąd: {reason}"
+msgstr "Error: {reason}"
+
+msgid "Najczęstsze przyczyny: brak sterownika karty graficznej (po instalacji Windows działa tylko sterownik podstawowy – zainstaluj sterownik ze strony NVIDIA, AMD lub Intel) albo program antywirusowy, który blokuje OpenTakeoff (sprawdź kwarantannę i dodaj folder programu do wyjątków)."
+msgstr "Causas más frecuentes: falta el controlador de la tarjeta gráfica (tras instalar Windows solo funciona el controlador básico; instala el controlador de NVIDIA, AMD o Intel) o un antivirus que bloquea OpenTakeoff (revisa su cuarentena y añade la carpeta del programa a las excepciones)."
+
+msgid "Dziennik programu: {path}"
+msgstr "Registro del programa: {path}"
+
+msgid "Otworzyć folder z dziennikiem? Dołącz plik opentakeoff.log do zgłoszenia błędu."
+msgstr "¿Abrir la carpeta del registro? Adjunta el archivo opentakeoff.log al informe de error."
+
+msgid "OpenTakeoff – błąd uruchomienia"
+msgstr "OpenTakeoff: error de inicio"
