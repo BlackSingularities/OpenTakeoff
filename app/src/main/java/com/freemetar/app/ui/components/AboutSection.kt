@@ -52,6 +52,7 @@ import com.freemetar.app.domain.loc
 import com.freemetar.app.ui.theme.AUTHOR_SITE
 import com.freemetar.app.ui.theme.AUTHOR_URL
 import com.freemetar.app.ui.theme.COFFEE_URL
+import com.freemetar.app.ui.theme.PAYPAL_URL
 import com.freemetar.app.ui.theme.Fm
 import com.freemetar.app.ui.theme.Mono
 
