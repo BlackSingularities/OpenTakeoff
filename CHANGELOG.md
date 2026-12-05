@@ -1,3 +1,7 @@
+## 3.12.5
+
+- Obok „Postaw kawę” jest teraz także link PayPal do wsparcia rozwoju.
+
 ## 3.12.4
 
 - Windows: gdy program nie może się uruchomić (np. brak sterownika karty graficznej po instalacji Windows), nie znika już bez słowa. Pokazuje okienko z przyczyną błędu, najczęstszymi rozwiązaniami i ścieżką do dziennika programu, a jednym kliknięciem otwiera folder z plikiem opentakeoff.log do dołączenia do zgłoszenia.
