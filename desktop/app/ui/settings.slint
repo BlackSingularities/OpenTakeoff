@@ -330,6 +330,13 @@ component SettingsRight inherits VerticalLayout {
                     App.cmd("open-url", "https://buycoffee.to/adamredzikowski");
                 }
             }
+            Button {
+                label: "PayPal";
+                tip: @tr("Wesprzyj rozwój programu · PayPal");
+                clicked => {
+                    App.cmd("open-url", "https://paypal.me/AdamRedzikowski");
+                }
+            }
         }
         AText {
             text: @tr("Tylko do symulacji lotów. Nie używaj do rzeczywistej nawigacji.");

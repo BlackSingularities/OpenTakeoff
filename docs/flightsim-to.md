@@ -82,7 +82,7 @@ opentakeoff, android, phone, tablet, companion app, second screen, efb, pfd, nd,
 
 ### Good to know
 
-- 💸 **Completely free**: no ads, no accounts, no subscriptions, no API keys. If you enjoy it, you can [buy me a coffee](https://buycoffee.to/adamredzikowski) ☕. The link is also in the Android app under *Settings → About*.
+- 💸 **Completely free**: no ads, no accounts, no subscriptions, no API keys. If you enjoy it, you can [buy me a coffee](https://buycoffee.to/adamredzikowski) ☕ or support via [PayPal](https://paypal.me/AdamRedzikowski). The link is also in the Android app under *Settings → About*.
 - 🔒 **Private**: flights and logbook stay on your PC and phone; sim data travels only over your own network.
 - 🌍 **Open data**: weather from aviationweather.gov (NOAA), airports from OurAirports, winds aloft from Open-Meteo, maps from OpenStreetMap / OpenFreeMap, radar from RainViewer, charts from the FAA.
 - ⚠️ **Android only** for the phone app. There is no iOS version.
@@ -112,7 +112,7 @@ A: Both devices must be on the same Wi-Fi/home network (not a guest network), an
 A: No. Both apps check for new versions themselves and install them in place, keeping your logbook and settings.
 
 **Q: Does it cost anything or collect my data?**
-A: It's free, with no ads and no accounts. Flights stay on your devices. If you'd like to support development: buycoffee.to/adamredzikowski.
+A: It's free, with no ads and no accounts. Flights stay on your devices. If you'd like to support development: buycoffee.to/adamredzikowski or paypal.me/AdamRedzikowski.
 
 **Q: Can I use it for streaming?**
 A: Yes. The landing card and the stream bar can be shown on the sim screen or added to OBS as browser sources with a transparent background.

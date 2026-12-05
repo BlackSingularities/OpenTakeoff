@@ -18,3 +18,4 @@ fun tr(key: String, vararg args: Any?): String = Strings.get(LocalLang.current, 
 const val AUTHOR_SITE = "redzikowski.com"
 const val AUTHOR_URL = "https://redzikowski.com"
 const val COFFEE_URL = "https://buycoffee.to/adamredzikowski"
+const val PAYPAL_URL = "https://paypal.me/AdamRedzikowski"

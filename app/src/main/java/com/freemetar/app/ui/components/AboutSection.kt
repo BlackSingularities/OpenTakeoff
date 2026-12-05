@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.LocalCafe
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -117,6 +118,7 @@ fun AboutSection(vm: MainViewModel) {
         Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             LinkRow(Icons.Outlined.LocalCafe, loc("about_section.buy_me_a_coffee"),
                 loc("about_section.support_the_app_s_development_buycoffee"), highlight = true) { uri.openUri(COFFEE_URL) }
+            LinkRow(Icons.Outlined.Payments, "PayPal", loc("about_section.support_paypal")) { uri.openUri(PAYPAL_URL) }
             LinkRow(Icons.Outlined.Person, loc("about_section.idea_and_development"), "Adam Rędzikowski · $AUTHOR_SITE") { uri.openUri(AUTHOR_URL) }
             LinkRow(Icons.Outlined.Email, loc("about_section.contact"), "kontakt@redzikowski.com") { uri.openUri("mailto:kontakt@redzikowski.com") }
             com.freemetar.app.feedback.FeedbackEntry { open ->

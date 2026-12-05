@@ -80,9 +80,10 @@ the old app: your logbook stays.
 ==============================================================================
 
 OpenTakeoff is free: no ads, no accounts, no subscriptions, no API keys.
-If you enjoy it, you can buy me a coffee:
+If you enjoy it, you can buy me a coffee or support via PayPal:
 
   https://buycoffee.to/adamredzikowski
+  https://paypal.me/AdamRedzikowski
 
 The link is also in the Android app (Settings -> About).
 Bug reports and ideas: comments on flightsim.to, or straight from the app
@@ -111,5 +112,6 @@ Aktualizacje: obie aplikacje same sprawdzają nowe wersje i instalują je
 na miejscu starej - dziennik i ustawienia zostają. Pobierasz tylko raz.
 
 Wesprzyj rozwój (kawa): https://buycoffee.to/adamredzikowski
+Wesprzyj przez PayPal: https://paypal.me/AdamRedzikowski
 
 Tylko do symulacji lotów. Nie używaj do rzeczywistej nawigacji.
