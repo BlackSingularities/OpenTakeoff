@@ -1,3 +1,9 @@
+## 3.13.0
+
+- Android: profil pionowy trasy. W Narzędziach → Trasa przycisk „Profil pionowy trasy” otwiera przekrój lotu między dwoma lotniskami: teren, chmury, opady, izotermę 0 °C, strefy ryzyka oblodzenia i wiatr na kolejnych wysokościach, każdy punkt z prognozy na godzinę przelotu nad nim. Na tym profil lotu (wznoszenie, przelot, zniżanie) z czasem przelotu z wiatrem, średnim wiatrem i różnicą względem lotu bez wiatru. Wysokość wybiera się z listy, przy każdej widać czas lotu, a najszybsza jest wyróżniona. Suwak zmienia godzinę wylotu w ciągu dwóch dób, a dotknięcie przekroju pokazuje wiatr, temperaturę i chmury w danym miejscu. Dane z Open-Meteo, bez klucza.
+- Android, kokpit na żywo: panele obok wyświetlaczy (radio, autopilot, systemy) dają się przewinąć do końca. Pokrętła brały każdy ruch palca dla siebie, więc np. panel ATC pod radiem zostawał ucięty. Gdy panel się nie mieści, z prawej jest pasek przewijania: przeciągnięcie przewija, dotknięcie przeskakuje o ekran. To samo w kolumnie zakładek na telefonie poziomo.
+- Android: karty radiali i kołowania na mapie nie wychodzą poza ekran przy telefonie poziomo, tylko się przewijają.
+
 ## 3.12.5
 
 - Obok „Postaw kawę” jest teraz także link PayPal do wsparcia rozwoju.

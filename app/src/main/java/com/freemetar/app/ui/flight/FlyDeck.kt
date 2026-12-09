@@ -172,10 +172,10 @@ private fun NdWithControls(s: FlightState, nearby: List<FixResult>, modifier: Mo
 /** Miejsce na panel (zamiast ND): własne przewijanie, żeby wyświetlacz PFD i dźwignie nie uciekały z ekranu. */
 @Composable
 private fun PanelSlot(modifier: Modifier, content: @Composable () -> Unit) {
-    Column(
+    ScrollPane(
         modifier.clip(RoundedCornerShape(10.dp)).background(com.freemetar.app.ui.theme.Fm.c.paper)
-            .border(1.dp, com.freemetar.app.ui.theme.Fm.c.rule, RoundedCornerShape(10.dp))
-            .verticalScroll(rememberScrollState()).padding(8.dp),
+            .border(1.dp, com.freemetar.app.ui.theme.Fm.c.rule, RoundedCornerShape(10.dp)),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
     ) { content() }
 }
 

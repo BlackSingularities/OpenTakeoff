@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -157,7 +158,7 @@ fun CockpitView(
                         Column(Modifier.width(sideW)) {
                             actions(false, Modifier.align(Alignment.End).padding(top = 2.dp, bottom = 4.dp))
                             PanelBar(shownTab, onTab, indicatorTop = false)
-                            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                            ScrollPane(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                                 panelFor(shownTab!!, false)
                                 Spacer(Modifier.height(16.dp))
                             }
@@ -169,14 +170,14 @@ fun CockpitView(
                         PanelBar(shownTab, onTab, Modifier.weight(1f), indicatorTop = false)
                         actions(false, Modifier.padding(start = 8.dp))
                     }
-                    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                    ScrollPane(Modifier.fillMaxWidth().weight(1f)) {
                         panelFor(shownTab!!, false)
                         Spacer(Modifier.height(16.dp))
                     }
                 } else if (landscape) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FlyDeck(link, s, effective, nearby, screenH - 8.dp, Modifier.weight(1f), panel, leversLeft, profile)
-                        Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                        ScrollPane(Modifier.fillMaxHeight(), fillWidth = false, horizontalAlignment = Alignment.CenterHorizontally) {
                             actions(true, Modifier.padding(bottom = 6.dp))
                             PanelRail(tab, onTab)
                         }
@@ -185,7 +186,7 @@ fun CockpitView(
                     // Telefon pionowo z otwartym panelem: wyświetlacze (z ND) u góry, panel pod nimi, pasek na dole
                     actions(false, Modifier.align(Alignment.End).padding(bottom = 4.dp))
                     FlyDeck(link, s, effective, nearby, screenH * 0.48f, leversLeft = leversLeft, displayProfile = profile)
-                    Column(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp).verticalScroll(rememberScrollState())) {
+                    ScrollPane(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) {
                         panelFor(tab, true)
                         Spacer(Modifier.height(8.dp))
                     }

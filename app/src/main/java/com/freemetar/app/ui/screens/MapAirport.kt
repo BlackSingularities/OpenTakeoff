@@ -1,5 +1,7 @@
 package com.freemetar.app.ui.screens
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -399,6 +401,9 @@ internal fun TaxiCard(
     Column(
         modifier.navigationBarsPadding().padding(12.dp).widthIn(max = 560.dp).fillMaxWidth()
             .clip(RoundedCornerShape(12.dp)).background(c.card.copy(alpha = 0.97f)).border(1.dp, c.rule, RoundedCornerShape(12.dp))
+            // Poziomo karta nie zasłania całej mapy, a jej dół da się przewinąć
+            .heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.62f).dp)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

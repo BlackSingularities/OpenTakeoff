@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material.icons.outlined.FlightLand
 import androidx.compose.material.icons.outlined.FlightTakeoff
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -67,6 +68,7 @@ fun RouteTool(vm: MainViewModel) {
     var gs by rememberSaveable { mutableStateOf("120") }
     var metars by remember { mutableStateOf<Map<String, Metar>>(emptyMap()) }
     var loading by remember { mutableStateOf(false) }
+    var showProfile by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val a = vm.airport(dep)
@@ -114,6 +116,14 @@ fun RouteTool(vm: MainViewModel) {
                 StatTile(loc("common.time"), speed?.let { val h = dist / it; "%d:%02d".format(h.toInt(), ((h - h.toInt()) * 60).roundToInt()) } ?: "—", "ETE", Modifier.weight(1f), icon = Icons.Outlined.Schedule)
             }
             Text(loc("tools_extra.great_circle_true_course_no_variation"), color = Fm.c.ink2, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+            Spacer(Modifier.size(10.dp))
+            // Pionowy przekrój trasy: teren, chmury, opady, 0 °C, wiatr i profil lotu z czasem przelotu
+            androidx.compose.material3.OutlinedButton({ showProfile = true }, Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.Landscape, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(loc("route_profile.open"))
+            }
+            if (showProfile) RouteProfileDialog(a, b, speed ?: 120.0) { showProfile = false }
             if (metars.isNotEmpty()) {
                 Spacer(Modifier.size(12.dp))
                 listOf(a, b).forEach { ap -> RouteMetar(ap, metars[ap.ident]) }
