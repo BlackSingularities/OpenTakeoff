@@ -1336,11 +1336,11 @@ component Systems inherits VerticalLayout {
                     App.cmd("record-mark", "");
                 }
             }
-            Button {
-                label: App.recording ? @tr("Zakończ") : @tr("Wznów");
-                icon: App.recording ? Icons.circle-stop : Icons.play;
+            if App.recording: Button {
+                label: @tr("Zakończ");
+                icon: Icons.circle-stop;
                 clicked => {
-                    App.cmd(App.recording ? "record-stop" : "record-resume", "");
+                    App.cmd("record-stop", "");
                 }
             }
         }

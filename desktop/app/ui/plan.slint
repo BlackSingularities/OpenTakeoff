@@ -575,10 +575,94 @@ export component PlanView inherits Rectangle {
             horizontal-stretch: 1;
             spacing: 10px;
             Segmented {
-                items: [@tr("Mapa i profil"), @tr("OFP SimBrief")];
+                items: [@tr("Mapa i profil"), @tr("OFP SimBrief"), @tr("Pogoda na trasie")];
                 current: App.plan-view;
                 picked(i) => {
                     App.plan-view = i;
+                    App.cmd("plan-wx", i == 2 ? "1" : "0");
+                }
+            }
+            // Pogoda na trasie: przekrój z chmurami, wiatrem, 0 °C i profilem lotu; godzina wylotu przyciskami
+            if App.plan-view == 2: VerticalLayout {
+                vertical-stretch: 1;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    IconButton {
+                        icon: Icons.chevron-left;
+                        tip: @tr("Wylot godzinę wcześniej");
+                        clicked => {
+                            App.cmd("plan-wx-hour", "-1");
+                        }
+                    }
+                    AText {
+                        text: App.plan-wx-depart;
+                        font-family: Theme.mono;
+                        font-size: Theme.fs;
+                        font-weight: 700;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+                    IconButton {
+                        icon: Icons.chevron-right;
+                        tip: @tr("Wylot godzinę później");
+                        clicked => {
+                            App.cmd("plan-wx-hour", "1");
+                        }
+                    }
+                    IconButton {
+                        icon: Icons.rotate-ccw;
+                        tip: @tr("Wylot teraz");
+                        clicked => {
+                            App.cmd("plan-wx-hour", "0");
+                        }
+                    }
+                    AText {
+                        text: App.plan-wx-text;
+                        font-family: Theme.font;
+                        font-size: Theme.fs-small;
+                        color: Theme.text-dim;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    IconButton {
+                        icon: Icons.refresh-cw;
+                        tip: @tr("Pobierz prognozę ponownie");
+                        clicked => {
+                            App.cmd("plan-wx-refresh", "");
+                        }
+                    }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: Theme.r;
+                    background: #14305c;
+                    clip: true;
+                    changed width => {
+                        App.map-event(42, "size", self.width / 1px, self.height / 1px, 0, 0);
+                    }
+                    changed height => {
+                        App.map-event(42, "size", self.width / 1px, self.height / 1px, 0, 0);
+                    }
+                    init => {
+                        App.map-event(42, "size", self.width / 1px, self.height / 1px, 0, 0);
+                    }
+                    Image {
+                        x: 0;
+                        y: 0;
+                        width: parent.width;
+                        height: parent.height;
+                        source: App.plan-wx;
+                        image-fit: fill;
+                    }
+                }
+                AText {
+                    text: @tr("Prognoza modelu globalnego i teren z Open-Meteo, każdy punkt z godziny przelotu nad nim. Wznoszenie i zniżanie 500 ft/min, prędkość TAS i poziom z planu. Tylko do symulatora.");
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    color: Theme.text-dim;
+                    wrap: word-wrap;
                 }
             }
             if App.plan-view == 1: OfpView {

@@ -2258,8 +2258,8 @@ msgstr "Introduce tu usuario o Pilot ID de SimBrief"
 msgid "Wskazany obiekt"
 msgstr "Objeto señalado"
 
-msgid "Wstrzymany do lądowania – „Wznów”, żeby nagrywać od razu"
-msgstr "En pausa hasta el aterrizaje – «Reanudar» para grabar ya"
+msgid "Wstrzymany do lądowania – kolejny lot zapisze się sam"
+msgstr "En pausa hasta el aterrizaje – el siguiente vuelo se graba solo"
 
 msgid "Wszystkie"
 msgstr "Todos"
@@ -5475,3 +5475,51 @@ msgstr "¿Abrir la carpeta del registro? Adjunta el archivo opentakeoff.log al i
 
 msgid "OpenTakeoff – błąd uruchomienia"
 msgstr "OpenTakeoff: error de inicio"
+
+msgid "Za krótka trasa"
+msgstr "Ruta demasiado corta"
+
+msgid "Brak prognozy dla trasy"
+msgstr "Sin pronóstico para la ruta"
+
+msgid "profil lotu"
+msgstr "perfil de vuelo"
+
+msgid "oblodzenie"
+msgstr "engelamiento"
+
+msgid "opady"
+msgstr "precipitación"
+
+msgid "Czas lotu {ete} · przylot {arr} · średni wiatr {wind} kt ({diff} min względem lotu bez wiatru)"
+msgstr "Tiempo de vuelo {ete} · llegada {arr} · viento medio {wind} kt ({diff} min frente a sin viento)"
+
+msgid "Wylot {t}"
+msgstr "Salida {t}"
+
+msgid "Dodaj lotniska i punkty, aby zobaczyć pogodę na trasie"
+msgstr "Añade aeropuertos y puntos para ver el tiempo en la ruta"
+
+msgid "Pobieram teren i prognozę dla trasy…"
+msgstr "Cargando terreno y pronóstico de la ruta…"
+
+msgid "Nie udało się pobrać prognozy: {e}"
+msgstr "No se pudo cargar el pronóstico: {e}"
+
+msgid "Pogoda na trasie"
+msgstr "Tiempo en ruta"
+
+msgid "Wylot godzinę wcześniej"
+msgstr "Salir una hora antes"
+
+msgid "Wylot godzinę później"
+msgstr "Salir una hora después"
+
+msgid "Wylot teraz"
+msgstr "Salir ahora"
+
+msgid "Pobierz prognozę ponownie"
+msgstr "Volver a cargar el pronóstico"
+
+msgid "Prognoza modelu globalnego i teren z Open-Meteo, każdy punkt z godziny przelotu nad nim. Wznoszenie i zniżanie 500 ft/min, prędkość TAS i poziom z planu. Tylko do symulatora."
+msgstr "Pronóstico del modelo global y terreno de Open-Meteo, cada punto a la hora en que pasas sobre él. Ascenso y descenso a 500 ft/min, TAS y nivel del plan. Solo para el simulador."

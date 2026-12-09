@@ -54,7 +54,8 @@ component Toolbar inherits Rectangle {
         if Theme.ribbon-level < 1: Readout {
             y: (parent.height - self.height) / 2;
         }
-        RecordButton {
+        // Zapis lotu jest automatyczny; przycisk tylko do zakończenia trwającego zapisu
+        if App.recording: RecordButton {
             y: (parent.height - self.height) / 2;
         }
     }
@@ -239,7 +240,9 @@ export component AppWindow inherits Window {
                 return accept;
             }
             if (e.modifiers.control && !e.modifiers.shift && (e.text == "r" || e.text == "R")) {
-                App.cmd(App.recording ? "record-stop" : "record-resume", "");
+                if (App.recording) {
+                    App.cmd("record-stop", "");
+                }
                 return accept;
             }
             if (e.modifiers.control && !e.modifiers.shift && (e.text == "m" || e.text == "M")) {

@@ -32,6 +32,7 @@ mod simbrief;
 mod simlaunch;
 mod web;
 mod wxmap;
+mod wxprofile;
 mod win;
 
 use std::sync::atomic::Ordering;

@@ -2258,8 +2258,8 @@ msgstr "Enter your SimBrief username or Pilot ID"
 msgid "Wskazany obiekt"
 msgstr "Selected object"
 
-msgid "Wstrzymany do lądowania – „Wznów”, żeby nagrywać od razu"
-msgstr "Paused until landing – “Resume” to record right away"
+msgid "Wstrzymany do lądowania – kolejny lot zapisze się sam"
+msgstr "Paused until landing – the next flight records automatically"
 
 msgid "Wszystkie"
 msgstr "All"
@@ -5475,3 +5475,51 @@ msgstr "Open the log folder? Attach the opentakeoff.log file to your bug report.
 
 msgid "OpenTakeoff – błąd uruchomienia"
 msgstr "OpenTakeoff – startup error"
+
+msgid "Za krótka trasa"
+msgstr "Route too short"
+
+msgid "Brak prognozy dla trasy"
+msgstr "No forecast for this route"
+
+msgid "profil lotu"
+msgstr "flight profile"
+
+msgid "oblodzenie"
+msgstr "icing"
+
+msgid "opady"
+msgstr "precipitation"
+
+msgid "Czas lotu {ete} · przylot {arr} · średni wiatr {wind} kt ({diff} min względem lotu bez wiatru)"
+msgstr "Flight time {ete} · arrival {arr} · average wind {wind} kt ({diff} min vs. no wind)"
+
+msgid "Wylot {t}"
+msgstr "Departure {t}"
+
+msgid "Dodaj lotniska i punkty, aby zobaczyć pogodę na trasie"
+msgstr "Add airports and waypoints to see the weather along the route"
+
+msgid "Pobieram teren i prognozę dla trasy…"
+msgstr "Loading terrain and forecast for the route…"
+
+msgid "Nie udało się pobrać prognozy: {e}"
+msgstr "Could not load the forecast: {e}"
+
+msgid "Pogoda na trasie"
+msgstr "Route weather"
+
+msgid "Wylot godzinę wcześniej"
+msgstr "Depart one hour earlier"
+
+msgid "Wylot godzinę później"
+msgstr "Depart one hour later"
+
+msgid "Wylot teraz"
+msgstr "Depart now"
+
+msgid "Pobierz prognozę ponownie"
+msgstr "Reload the forecast"
+
+msgid "Prognoza modelu globalnego i teren z Open-Meteo, każdy punkt z godziny przelotu nad nim. Wznoszenie i zniżanie 500 ft/min, prędkość TAS i poziom z planu. Tylko do symulatora."
+msgstr "Global model forecast and terrain from Open-Meteo, each point at the time you pass over it. Climb and descent at 500 ft/min, TAS and cruise level from the plan. For simulator use only."

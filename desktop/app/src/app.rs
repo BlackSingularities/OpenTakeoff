@@ -182,7 +182,7 @@ pub fn refresh_status() {
         }
         t
     } else if held {
-        tr("Wstrzymany do lądowania – „Wznów”, żeby nagrywać od razu").to_string()
+        tr("Wstrzymany do lądowania – kolejny lot zapisze się sam").to_string()
     } else if let Some(l) = last {
         trf!("Ostatnie lądowanie: {score} · {vs} ft/min", score = l.score, vs = l.vs_fpm)
     } else if host.is_remote() {
@@ -462,7 +462,7 @@ pub fn map_event(id: i32, kind: &str, x: f32, y: f32, dx: f32, dy: f32) {
         }
         return;
     }
-    if id == crate::flightplan::MAP || id == crate::flightplan::PROFILE {
+    if id == crate::flightplan::MAP || id == crate::flightplan::PROFILE || id == crate::flightplan::WX {
         crate::flightplan::map_event(id, kind, x, y, dx, dy);
         return;
     }

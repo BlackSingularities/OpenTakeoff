@@ -26,6 +26,8 @@ use crate::*;
 
 pub const MAP: i32 = 40;
 pub const PROFILE: i32 = 41;
+/// Przekrój pogody na trasie (zamiast mapy, po włączeniu przyciskiem „Pogoda na trasie”).
+pub const WX: i32 = 42;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Wpt {
@@ -125,6 +127,9 @@ struct St {
     sel: i32,
     legs: Vec<Leg>,
     sizes: HashMap<i32, (f32, f32)>,
+    /// Przekrój pogody zamiast mapy i przesunięcie godziny wylotu względem teraz (h).
+    wx_on: bool,
+    wx_offset: i32,
 }
 
 thread_local! {
@@ -145,6 +150,8 @@ fn with<R>(f: impl FnOnce(&mut St) -> R) -> R {
             sel: -1,
             legs: Vec::new(),
             sizes: HashMap::new(),
+            wx_on: false,
+            wx_offset: 0,
         });
         f(st)
     })
@@ -800,6 +807,7 @@ pub fn publish() {
     });
     render_map();
     render_profile();
+    render_wx();
 }
 
 pub(crate) fn route_string(p: &FPlan) -> String {
@@ -1128,6 +1136,25 @@ pub fn cmd(id: &str, arg: &str) -> bool {
                 }
             }
         }
+        "plan-wx" => {
+            let on = arg == "1";
+            with(|s| s.wx_on = on);
+            if on {
+                render_wx();
+            } else {
+                render_map();
+            }
+        }
+        "plan-wx-hour" => {
+            with(|s| {
+                s.wx_offset = match arg {
+                    "0" => 0,
+                    _ => (s.wx_offset + arg.parse::<i32>().unwrap_or(0)).clamp(0, 45),
+                }
+            });
+            render_wx();
+        }
+        "plan-wx-refresh" => render_wx_with(true),
         "plan-to-map" => {
             state().borrow_mut().s.nav_plan = true;
             state().borrow().s.save();
@@ -1183,6 +1210,8 @@ pub fn map_event(id: i32, kind: &str, x: f32, y: f32, dx: f32, dy: f32) {
     if rerender_map {
         if id == PROFILE {
             render_profile();
+        } else if id == WX {
+            render_wx();
         } else {
             render_map();
         }
@@ -1220,6 +1249,60 @@ pub fn render_map() {
     });
     app.set_plan_map(r.image);
     app.set_plan_map_labels(crate::app::labels_model(r.labels));
+}
+
+pub fn render_wx() {
+    render_wx_with(false);
+}
+
+/// Przekrój pogody na trasie: dane z Open-Meteo pobierane w tle, potem rysunek w rozmiarze panelu.
+fn render_wx_with(force: bool) {
+    let Some(u) = ui() else { return };
+    let app = u.global::<App>();
+    let scale = state().borrow().scale.max(1.0);
+    let out = with(|s| {
+        if !s.wx_on {
+            return None;
+        }
+        let (w, h) = s.sizes.get(&WX).copied()?;
+        let (w, h) = ((w * scale) as u32, (h * scale) as u32);
+        if w < 16 || h < 16 {
+            return None;
+        }
+        let mut c = Canvas::new(w, h);
+        let (wf, hf) = (w as f32, h as f32);
+        let depart = (chrono::Utc::now().timestamp_millis() / 60_000) * 60_000 + s.wx_offset as i64 * 3_600_000;
+        let dep_text = trf!("Wylot {t}", t = crate::wxprofile::local_day_hm(depart));
+        let mut text = String::new();
+        if s.legs.len() < 2 {
+            crate::wxprofile::draw_message(&mut c, tr("Dodaj lotniska i punkty, aby zobaczyć pogodę na trasie"), wf, hf, scale);
+        } else {
+            let pts: Vec<(f64, f64, f64)> = s.legs.iter().map(|l| (l.lat, l.lon, l.cum)).collect();
+            let key = pts.iter().map(|p| format!("{:.3},{:.3}", p.0, p.1)).collect::<Vec<_>>().join(";");
+            let e0 = apt_pos(&s.plan.origin).map(|x| x.2);
+            let e1 = apt_pos(&s.plan.dest).map(|x| x.2);
+            match crate::wxprofile::ensure(&key, pts, e0, e1, force, render_wx) {
+                crate::wxprofile::Status::Ready(wx) => {
+                    let sim = crate::wxprofile::simulate(&wx, s.plan.tas_kt.max(60) as f64, s.plan.cruise_ft as f64, depart, true);
+                    let labels: Vec<(f64, String)> = s.legs.iter().map(|l| (l.cum, l.ident.clone())).collect();
+                    crate::wxprofile::draw(&mut c, &wx, &sim, depart, &labels, wf, hf, scale);
+                    text = crate::wxprofile::summary(&sim, depart);
+                }
+                crate::wxprofile::Status::Loading => {
+                    crate::wxprofile::draw_message(&mut c, tr("Pobieram teren i prognozę dla trasy…"), wf, hf, scale);
+                }
+                crate::wxprofile::Status::Error(e) => {
+                    crate::wxprofile::draw_message(&mut c, &trf!("Nie udało się pobrać prognozy: {e}", e = e), wf, hf, scale);
+                }
+            }
+        }
+        Some((c.into_image(), text, dep_text))
+    });
+    if let Some((img, text, dep)) = out {
+        app.set_plan_wx(img);
+        app.set_plan_wx_text(ss(text));
+        app.set_plan_wx_depart(ss(dep));
+    }
 }
 
 fn render_profile() {

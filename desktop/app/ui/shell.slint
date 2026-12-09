@@ -130,21 +130,19 @@ export component Readout inherits Rectangle {
     }
 }
 
-/// Główny przycisk paska narzędzi: zapis lotu (czerwony w trakcie nagrywania).
+/// Przycisk paska narzędzi widoczny tylko w trakcie zapisu: kończy bieżący lot (zapis jest automatyczny).
 export component RecordButton inherits Rectangle {
     height: 34px * Theme.scale;
     width: hl.preferred-width;
     border-radius: Theme.r-small + 1px;
-    background: App.recording ? (ta.pressed ? Theme.rec.with-alpha(0.32) : ta.has-hover ? Theme.rec.with-alpha(0.24) : Theme.rec.with-alpha(0.16)) : (ta.pressed ? Theme.accent.darker(0.2) : ta.has-hover ? Theme.accent.brighter(0.12) : Theme.accent);
-    border-width: App.recording ? 1px : 0;
+    background: ta.pressed ? Theme.rec.with-alpha(0.32) : ta.has-hover ? Theme.rec.with-alpha(0.24) : Theme.rec.with-alpha(0.16);
+    border-width: 1px;
     border-color: Theme.rec.with-alpha(0.7);
-    drop-shadow-blur: App.recording ? 0 : 14px;
-    drop-shadow-color: Theme.accent.with-alpha(0.35);
     hl := HorizontalLayout {
         padding-left: 12px * Theme.scale;
         padding-right: 14px * Theme.scale;
         spacing: 8px * Theme.scale;
-        if App.recording: Rectangle {
+        Rectangle {
             width: 10px * Theme.scale;
             height: 10px * Theme.scale;
             y: (parent.height - self.height) / 2;
@@ -153,26 +151,19 @@ export component RecordButton inherits Rectangle {
             drop-shadow-blur: 8px;
             drop-shadow-color: Theme.rec;
         }
-        if !App.recording: Image {
-            source: Icons.play;
-            width: 15px * Theme.scale;
-            height: 15px * Theme.scale;
-            y: (parent.height - self.height) / 2;
-            colorize: Theme.accent-text;
-        }
         if Theme.ribbon-level < 2: Text {
-            text: App.recording ? @tr("Zakończ zapis") : @tr("Wznów zapis");
+            text: @tr("Zakończ zapis");
             font-family: Theme.font;
             font-size: Theme.fs;
             font-weight: 600;
-            color: App.recording ? #ff8a94 : Theme.accent-text;
+            color: #ff8a94;
             vertical-alignment: center;
         }
     }
     ta := TipArea {
-        tip: App.recording ? @tr("Zakończ zapis teraz (następny zacznie się po wylądowaniu)") + "\n" + App.recording-text : @tr("Wznów automatyczny zapis");
+        tip: @tr("Zakończ zapis teraz (następny zacznie się po wylądowaniu)") + "\n" + App.recording-text;
         clicked => {
-            App.cmd(App.recording ? "record-stop" : "record-resume", "");
+            App.cmd("record-stop", "");
         }
     }
 }
