@@ -63,8 +63,7 @@ There is no iOS version.
 - Android: the app checks at every start and installs a new version with
   one tap, over the current one.
 - Your logbook and settings stay where they are.
-- New versions are also posted on flightsim.to and on GitHub:
-  https://github.com/BlackSingularities/OpenTakeoff/releases
+- New versions are also posted on flightsim.to.
 
 ==============================================================================
  4. UPGRADING FROM 2.6.4 (OpenTakeoff Link)

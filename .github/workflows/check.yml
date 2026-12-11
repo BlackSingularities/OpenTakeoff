@@ -23,7 +23,14 @@ jobs:
           workspaces: desktop
 
       - name: Kompilacja
-        run: cargo check --release -p opentakeoff --message-format short
+        run: cargo build --release -p opentakeoff --message-format short
+
+      # Sam program do wypróbowania przed wydaniem
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenTakeoff-probny
+          path: desktop/target/release/OpenTakeoff.exe
+          retention-days: 3
 
       - name: Testy
         run: cargo test --release -p opentakeoff-core -p opentakeoff-msfs -p opentakeoff

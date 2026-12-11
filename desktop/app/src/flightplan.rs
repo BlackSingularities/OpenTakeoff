@@ -27,7 +27,7 @@ use crate::*;
 pub const MAP: i32 = 40;
 pub const PROFILE: i32 = 41;
 /// Przekrój pogody na trasie (zamiast mapy, po włączeniu przyciskiem „Pogoda na trasie”).
-pub const WX: i32 = 42;
+pub const WX: i32 = 44;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Wpt {
