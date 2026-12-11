@@ -1,3 +1,16 @@
+## 3.14.0
+
+- Windows: zapowiedzi głosowe. Głos Windows mówi wysokości na podejściu (2500–10 ft), „Retard”, „80 knots” i „Positive rate”, ostrzega przed przeciągnięciem i przekroczeniem prędkości, a na życzenie czyta checklisty. Włącza się w Ustawieniach → Zapowiedzi głosowe.
+- Windows: analiza całego lotu w dzienniku. Stabilność podejścia na 1000 i 500 ft, przekroczenia prędkości klap (znane typy), ponad 250 kt poniżej 10 000 ft, duże przechyły, przeciążenia, szybkie opadanie przy ziemi i odchyłki od planu z SimBrief. Zdarzenia są zaznaczone na torze lotu, a kliknięcie przenosi tam odtwarzanie. Klapy i podwozie ocenia w lotach nagranych od tej wersji.
+- Checklisty zmieniają listę same, według fazy lotu (przycisk „Faza lotu” na karcie Checklisty). Telefon połączony z komputerem pokazuje tę samą checklistę, a odhaczenie w jednym miejscu odhacza też w drugim.
+- Windows, Przyrządy: strony systemów FUEL, ELEC, HYD i DOOR obok ekranu silników, z prawdziwych danych samolotu. Pokazują się tylko strony, których dane samolot podaje.
+- Android: widżet na ekran główny z METAR-em wybranego lotniska i ostatnim lotem.
+
+- Windows: przyrządy i autopilot w samolotach z własną logiką w MSFS: FlyByWire A32NX i A380X, Headwind A330-900, Fenix A319/A320/A321, FSLabs, iniBuilds (A300, A310 i pozostałe Airbusy), Aerosoft A340-600 i CRJ, PMDG 737 i 777, iFly 737 MAX, TFDi MD-11, Leonardo Maddog, BlueBird 757, FSS E-Jets, ATR 42/72, Just Flight RJ, BAe 146 i Fokker, Synaptic A220. Nastawy i tryby są czytane ze zmiennych samolotu, a przyciski z programu i telefonu wciskają właściwe przełączniki. W X-Plane to samo dla 737 (Zibo, LevelUp) i ToLiss.
+- Rozpoznawanie wielu kolejnych samolotów po nazwie (układ wyświetlaczy i panelu), na Windows i Androidzie.
+- Import dziennika z Volanty i SimToolkitPro (CSV, JSON, GPX albo ZIP) na Windows i Androidzie. Ponowny import nie dubluje lotów.
+- Android: zapowiedź „Retard” przed przyziemieniem znowu działa.
+
 ## 3.13.0
 
 - Windows: pogoda na trasie. W karcie Plan lotu, obok „Mapa i profil” i „OFP SimBrief”, jest „Pogoda na trasie”: duży przekrój trasy planu z terenem, chmurami, opadami, izotermą 0 °C, strefami ryzyka oblodzenia i wiatrem na kolejnych wysokościach, każdy punkt z prognozy na godzinę przelotu nad nim. Na tym profil lotu dla poziomu i TAS z planu z czasem przelotu z wiatrem, godziną przylotu, średnim wiatrem i różnicą względem lotu bez wiatru, a u góry oś godzin i mil. Strzałkami zmienia się godzinę wylotu (do dwóch dób naprzód). Dane z Open-Meteo, bez klucza.
