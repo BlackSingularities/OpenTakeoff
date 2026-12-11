@@ -1,3 +1,7 @@
+## 3.14.1
+
+- Windows: pogoda na trasie w karcie Plan lotu znowu pokazuje przekrój. Od wersji 3.13.0 karta była pusta.
+
 ## 3.14.0
 
 - Windows: zapowiedzi głosowe. Głos Windows mówi wysokości na podejściu (2500–10 ft), „Retard”, „80 knots” i „Positive rate”, ostrzega przed przeciągnięciem i przekroczeniem prędkości, a na życzenie czyta checklisty. Włącza się w Ustawieniach → Zapowiedzi głosowe.
