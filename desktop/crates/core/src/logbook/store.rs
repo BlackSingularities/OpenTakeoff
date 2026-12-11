@@ -32,6 +32,9 @@ pub struct FlightMeta {
     /// Skąd wpis: "pc" (nagrany tu), "import", albo nazwa telefonu.
     pub source: String,
     pub added_at: i64,
+    /// Trasa planu (szerokość, długość), z którym leciał lot – do odchyłek w analizie.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub plan: Vec<(f64, f64)>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -293,7 +296,9 @@ impl LogbookStore {
             for f in incoming {
                 let known = d.flights.iter().any(|x| x.id == f.id || x.same_flight(f.start, f.end, f.aircraft.as_deref()))
                     || d.meta.tombstones.contains_key(&f.id)
-                    || d.trash.iter().any(|x| x.id == f.id);
+                    || d.trash.iter().any(|x| x.id == f.id)
+                    // Ten sam lot z innego programu: samolot bywa nazwany inaczej, ale trasa i czas się zgadzają
+                    || (f.from.is_some() && f.to.is_some() && d.flights.iter().any(|x| x.from == f.from && x.to == f.to && x.same_flight(f.start, f.end, None)));
                 if known || f.track.len() < 2 {
                     res.skipped += 1;
                     continue;

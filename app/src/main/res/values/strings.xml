@@ -1,5 +1,7 @@
 <resources>
-    <string name="app_name">OpenTakeoff</string>
+    <string name="app_name" translatable="false">OpenTakeoff</string>
+    <string name="widget_name">METAR and last flight</string>
+    <string name="widget_description">Weather at the chosen airport and the last flight from the logbook</string>
     <color name="ic_bg">#16202B</color>
     <style name="Theme.OpenTakeoff" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#16202B</item>

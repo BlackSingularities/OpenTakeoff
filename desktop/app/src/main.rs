@@ -9,6 +9,7 @@ mod analysis;
 mod app;
 mod avionics;
 mod briefing;
+mod callouts;
 mod chart;
 mod checklists;
 mod commands;
@@ -23,6 +24,7 @@ mod navmap;
 mod overlays;
 mod params;
 mod perf;
+mod phase;
 mod planbrief;
 mod popout;
 mod screen;
@@ -64,6 +66,10 @@ fn apply_settings(ui: &AppWindow, s: &Settings) {
     let app = ui.global::<App>();
     app.set_sim_kind(s.sim_kind);
     app.set_update_auto(s.update_auto);
+    app.set_voice_callouts(s.voice_callouts);
+    app.set_voice_warnings(s.voice_warnings);
+    app.set_voice_checklists(s.voice_checklists);
+    app.set_voice_volume(s.voice_volume);
     app.set_xplane_host(s.xplane_host.clone().into());
     app.set_remote_host(s.remote_host.clone().into());
     app.set_theme_mode(s.theme);
@@ -296,6 +302,7 @@ fn main() {
             selected: Default::default(),
             anchor: None,
             detail: None,
+            review: Default::default(),
             replay: 0.0,
             playing: false,
             replay_speed: 60.0,
@@ -421,6 +428,7 @@ fn main() {
             // Przyrządy w osobnych oknach (co 100 ms)
             if tick % 2 == 1 {
                 popout::tick();
+                callouts::tick();
             }
             // Checklisty: samolot, warunki i odhaczanie przez symulator (także przy innej karcie)
             if tick % 5 == 2 {

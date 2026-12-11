@@ -4,7 +4,6 @@
 
 .DESCRIPTION
   Ustawia JAVA_HOME, ANDROID_HOME i PATH, buduje APK debug i uruchamia testy JVM.
-  Jeśli istnieje folder bridge/, buduje też każdy projekt *.csproj przez dotnet build.
   Kończy się kodem różnym od zera przy pierwszym błędzie.
 
 .PARAMETER SkipTests
@@ -22,7 +21,6 @@ $toolchain = Join-Path $env:LOCALAPPDATA 'OpenTakeoff-toolchain'
 $jdk = Join-Path $toolchain 'jdk'
 $sdk = Join-Path $toolchain 'android-sdk'
 $gradle = Join-Path $toolchain 'gradle\bin\gradle.bat'
-$dotnetDir = Join-Path $toolchain 'dotnet'
 
 foreach ($p in @($jdk, $sdk, $gradle)) {
     if (-not (Test-Path $p)) {
@@ -35,10 +33,7 @@ foreach ($p in @($jdk, $sdk, $gradle)) {
 $env:JAVA_HOME = $jdk
 $env:ANDROID_HOME = $sdk
 $env:ANDROID_SDK_ROOT = $sdk
-$env:DOTNET_ROOT = $dotnetDir
-$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
-$env:DOTNET_NOLOGO = '1'
-$env:PATH = "$jdk\bin;$sdk\platform-tools;$dotnetDir;$env:PATH"
+$env:PATH = "$jdk\bin;$sdk\platform-tools;$env:PATH"
 
 $results = [System.Collections.Generic.List[object]]::new()
 function Step([string]$name, [scriptblock]$body) {
@@ -75,14 +70,6 @@ try {
     $code = Step "gradle $($tasks -join ' ')" { & $gradle @tasks --no-daemon --console=plain }
     if ($code -ne 0) { Summary; exit $code }
 
-    $bridge = Join-Path $repo 'bridge'
-    if (Test-Path $bridge) {
-        $dotnet = Join-Path $dotnetDir 'dotnet.exe'
-        foreach ($proj in Get-ChildItem $bridge -Recurse -Filter '*.csproj' | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }) {
-            $code = Step "dotnet build $($proj.Name)" { & $dotnet build $proj.FullName -nologo }
-            if ($code -ne 0) { Summary; exit $code }
-        }
-    }
 } finally {
     Pop-Location
 }

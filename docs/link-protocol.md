@@ -560,3 +560,21 @@ W MSFS osie trafiają do zdarzeń `AXIS_AILERONS_SET`, `AXIS_ELEVATOR_SET`, `AXI
 - Bez sparowania nie da się ani czytać danych, ani wysyłać komend.
 - Serwer nigdy nie wykonuje nazw spoza listy — telefon nie może wysłać dowolnego zdarzenia
   ani zapisać dowolnej zmiennej symulatora.
+
+## 6. Wspólna checklista (`checklists`)
+
+Telefon, który ją obsługuje, podaje w `hello` pole `"features": ["checklists"]`. Serwer wysyła mu wtedy
+checklistę po sparowaniu i po każdej zmianie (`null` – brak zestawu dla samolotu):
+
+```json
+{ "v": 1, "type": "checklist", "checklist": { "id": "a320", "name": "Airbus A320", "current": 2,
+  "lists": [ { "name": "Taxi", "items": [ { "item": "FLAPS", "resp": "SET", "note": "", "auto": true, "done": false } ] } ] } }
+```
+
+Telefon odsyła polecenia z numerem zestawu w `set` (polecenie do innego zestawu jest pomijane):
+
+```json
+{ "v": 1, "type": "checklist", "op": "toggle", "set": "a320", "list": 2, "item": 0, "done": true }
+{ "v": 1, "type": "checklist", "op": "list", "set": "a320", "list": 3 }
+{ "v": 1, "type": "checklist", "op": "reset", "set": "a320" }
+```

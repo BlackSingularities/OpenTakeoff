@@ -431,6 +431,7 @@ pub fn map(d: &MsfsData, paused: bool, axes_active: bool) -> FlightState {
         environment: EnvironmentData { wind_dir_deg: r(d.wind_dir, 0), wind_spd_kt: r(d.wind_spd, 0), oat_c: r(d.oat, 1), qnh_hpa: r(d.qnh, 1) },
         axes: AxesData { active: axes_active },
         avionics: Some(avionics(d)),
+        systems: None,
         touchdown: None,
     }
 }

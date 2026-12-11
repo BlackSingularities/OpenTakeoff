@@ -27,6 +27,11 @@ pub struct TrackPoint {
     pub g_load: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on_ground: Option<bool>,
+    /// Położenie dźwigni klap (0 – schowane) i wypuszczone podwozie – do analizy podejścia.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flaps: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gear: Option<bool>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

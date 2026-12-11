@@ -70,6 +70,9 @@ class LinkClient(private val context: Context, private val tokens: LinkTokenStor
     val status = _status.asStateFlow()
     private val _state = MutableStateFlow<FlightState?>(null)
     val state = _state.asStateFlow()
+    private val _checklists = MutableStateFlow<LinkChecklists?>(null)
+    /** Checklista z komputera; null – brak połączenia albo zestawu dla samolotu. */
+    val checklists = _checklists.asStateFlow()
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError = _lastError.asStateFlow()
     // Każdy błąd z osobna (także powtórzony) — np. odmowa rozglądania, gdy okno MSFS nie jest aktywne
@@ -160,6 +163,7 @@ class LinkClient(private val context: Context, private val tokens: LinkTokenStor
         socket = null
         _status.value = LinkStatus.Idle
         _state.value = null
+        _checklists.value = null
     }
 
     /**
@@ -207,6 +211,12 @@ class LinkClient(private val context: Context, private val tokens: LinkTokenStor
                 else waiter.completeExceptionally(LinkException(obj["code"]?.jsonPrimitive?.contentOrNull ?: "error", obj["message"]?.jsonPrimitive?.contentOrNull))
                 return
             }
+            if (type == "checklist") {
+                val c = obj["checklist"]
+                _checklists.value = if (c == null || c is JsonNull) null
+                else runCatching { LinkJson.decodeFromJsonElement(LinkChecklists.serializer(), c) }.getOrNull()
+                return
+            }
             val m = runCatching { LinkJson.decodeFromJsonElement(Incoming.serializer(), obj) }.getOrNull() ?: return
             when (m.type) {
                 "hello_ok" -> {
@@ -238,6 +248,7 @@ class LinkClient(private val context: Context, private val tokens: LinkTokenStor
             if (ws != socket) return
             pingJob?.cancel()
             _state.value = null
+            _checklists.value = null
             if (_status.value is LinkStatus.NeedsCode) return
             if (wantConnected) {
                 _status.value = LinkStatus.Lost(ip, reason)
@@ -322,6 +333,21 @@ class LinkClient(private val context: Context, private val tokens: LinkTokenStor
         val ws = socket ?: return false
         if (_status.value !is LinkStatus.Connected) return false
         return ws.send(LinkJson.encodeToString(Command.serializer(), Command(id = "c${ids.getAndIncrement()}", name = name, value = value)))
+    }
+
+    /** Wspólna checklista: odhaczenie pozycji, wybór listy albo wszystko od nowa. */
+    fun checklistToggle(list: Int, item: Int, done: Boolean) = checklist("toggle") { put("list", list); put("item", item); put("done", done) }
+    fun checklistSelect(list: Int) = checklist("list") { put("list", list) }
+    fun checklistReset() = checklist("reset") {}
+
+    private fun checklist(op: String, extra: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): Boolean {
+        val ws = socket ?: return false
+        val set = _checklists.value?.id ?: return false
+        val msg = buildJsonObject {
+            put("v", 1); put("type", "checklist"); put("op", op); put("set", set)
+            extra()
+        }
+        return ws.send(msg.toString())
     }
 
     fun axis(aileron: Double, elevator: Double, rudder: Double = 0.0): Boolean {

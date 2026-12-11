@@ -233,6 +233,57 @@ component SettingsRight inherits VerticalLayout {
         }
     }
     Section {
+        title: @tr("Zapowiedzi głosowe");
+        icon: Icons.radio;
+        Option {
+            label: @tr("Wysokości i „Retard”");
+            hint: @tr("Na podejściu 2500–10 ft i „Retard”, przy starcie „80 knots” i „Positive rate”. Po angielsku, głosem Windows.");
+            Switch {
+                on: App.voice-callouts;
+                toggled => {
+                    App.cmd("voice-callouts", App.voice-callouts ? "0" : "1");
+                }
+            }
+        }
+        Option {
+            label: @tr("Ostrzeżenia");
+            hint: @tr("Przeciągnięcie i przekroczenie prędkości");
+            Switch {
+                on: App.voice-warnings;
+                toggled => {
+                    App.cmd("voice-warnings", App.voice-warnings ? "0" : "1");
+                }
+            }
+        }
+        Option {
+            label: @tr("Czytanie checklist");
+            hint: @tr("Po odhaczeniu pozycji czyta następną");
+            Switch {
+                on: App.voice-checklists;
+                toggled => {
+                    App.cmd("voice-checklists", App.voice-checklists ? "0" : "1");
+                }
+            }
+        }
+        Option {
+            label: @tr("Głośność");
+            Segmented {
+                items: ["40 %", "70 %", "100 %"];
+                current: App.voice-volume < 55 ? 0 : App.voice-volume < 85 ? 1 : 2;
+                picked(i) => {
+                    App.cmd("voice-volume", i == 0 ? "40" : i == 1 ? "70" : "100");
+                }
+            }
+            Button {
+                label: @tr("Wypróbuj");
+                icon: Icons.play;
+                clicked => {
+                    App.cmd("voice-test", "");
+                }
+            }
+        }
+    }
+    Section {
         title: @tr("Dane");
         icon: Icons.archive;
         Pair {

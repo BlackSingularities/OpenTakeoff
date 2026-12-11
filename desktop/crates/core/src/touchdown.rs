@@ -122,6 +122,7 @@ const BIZJET_WORDS: &[&str] = &[
 const AIRLINER_WORDS: &[&str] = &[
     "A300", "A310", "A318", "A319", "A320", "A321", "A330", "A340", "A350", "A380", "BOEING 7", "B7", "737", "747", "757", "767", "777", "787", "CRJ", "E170", "E175", "E190",
     "E195", "ERJ", "EMBRAER E", "MD-11", "MD-80", "DC-10", "ATR", "DASH 8", "DHC-8", "Q400", "SAAB 340", "CONCORDE", "BAE 146", "AVRO",
+    "A220", "BCS3", "FOKKER", "717", "727", "DC-9", "MD-9", "L-1011", "SUPERJET", "FENIX", "FNX32",
 ];
 
 /// SimVar ENGINE TYPE: 0 piston, 1 jet, 2 none, 3 helo turbine, 4 unsupported, 5 turboprop.

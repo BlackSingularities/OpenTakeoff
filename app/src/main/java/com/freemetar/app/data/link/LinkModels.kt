@@ -167,6 +167,29 @@ data class Hello(
     val v: Int = 1, val type: String = "hello", val id: String = "1",
     val code: String? = null, val token: String? = null,
     val client: ClientInfo, val rateHz: Int = 10,
+    /** Co telefon umie ponad podstawę protokołu: `checklists` – wspólna checklista z komputerem. */
+    val features: List<String> = listOf("checklists"),
+)
+
+/** Checklista z komputera (wiadomość `checklist`): ta sama w obu miejscach, odhaczana wspólnie. */
+@Serializable
+data class LinkChecklists(
+    val id: String = "",
+    val name: String = "",
+    /** Lista właściwa dla fazy lotu albo wybrana na komputerze. */
+    val current: Int = 0,
+    val lists: List<LinkChecklist> = emptyList(),
+)
+
+@Serializable
+data class LinkChecklist(val name: String = "", val items: List<LinkChecklistItem> = emptyList())
+
+@Serializable
+data class LinkChecklistItem(
+    val item: String = "", val resp: String = "", val note: String = "",
+    /** Pozycję odhacza symulator, gdy stan samolotu się zgadza. */
+    val auto: Boolean = false,
+    val done: Boolean = false,
 )
 
 @Serializable data class Ping(val v: Int = 1, val type: String = "ping", val id: String, val t: Long)

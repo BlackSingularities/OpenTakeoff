@@ -18,9 +18,10 @@ object Http {
 
     private const val UA = "OpenTakeoff-Android/1.0"
 
-    suspend fun get(url: String): String = withContext(Dispatchers.IO) {
+    suspend fun get(url: String, timeoutMs: Long = 0): String = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(url).header("User-Agent", UA).build()
-        client.newCall(req).execute().use { resp ->
+        // 0 = bez limitu na całe zapytanie (zostają limity łączenia i czytania)
+        client.newCall(req).apply { if (timeoutMs > 0) timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS) }.execute().use { resp ->
             // aviationweather.gov zwraca 204 gdy brak danych
             if (resp.code == 204) return@withContext ""
             if (!resp.isSuccessful) throw IOException(loc("common.http_for", resp.code, url))

@@ -4,9 +4,11 @@
 pub mod achievements;
 pub mod archive;
 pub mod export;
+pub mod foreign;
 pub mod landing;
 pub mod model;
 pub mod recorder;
+pub mod review;
 pub mod stats;
 pub mod store;
 pub mod sync;

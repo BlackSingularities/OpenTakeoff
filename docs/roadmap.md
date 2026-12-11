@@ -25,16 +25,13 @@ Stan na listopad 2026 (wersja 3.7.0). Szczegóły każdego wydania są w [CHANGE
 Kolejność to propozycja – priorytety ustala autor.
 
 ### Najbliżej
-1. **Callouty i checklisty na głos (Windows).** Wysokości 1000/500/minimums/100…10, „V1”, „Rotate”,
-   „Retard”, STALL i OVERSPEED przez syntezator mowy Windows (SAPI); czytanie pozycji checklisty.
-2. **Ruch VATSIM/IVAO.** Samoloty w pobliżu na mapie i ND; stacje ATC z częstotliwościami, ATIS
+1. **Ruch VATSIM/IVAO.** Samoloty w pobliżu na mapie i ND; stacje ATC z częstotliwościami, ATIS
    w briefingu (publiczne dane, bez kont).
-3. **ECAM/EICAS.** Strony ELEC, HYD, FUEL i DOOR (belki ILS na PFD – zrobione).
+2. **Zapowiedzi „V1”, „Rotate” i „Minimums”** (wysokości, „Retard” i ostrzeżenia – zrobione w 3.14.0).
 
 ### Checklisty
 - Checklista w nakładce na ekranie symulatora (spacja odhacza – zrobione).
-- Wybór listy według fazy lotu (po starcie silników „After start”, po oderwaniu „After takeoff”).
-- Jeden format plików dla Windows i Androida; odhaczanie zsynchronizowane z telefonem.
+- Jeden format plików dla Windows i Androida (wspólne odhaczanie przy połączeniu – zrobione).
 - Kolejne zestawy, gdy znajdą się publiczne źródła: ATR 72, Dash 8 Q400, CRJ, E-Jets, PC-12, TBM.
 
 ### Plan lotu i briefing

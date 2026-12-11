@@ -29,6 +29,8 @@ pub struct TrackColumns {
     pub agl: Vec<Option<i32>>,
     pub g: Vec<Option<i32>>,
     pub gnd: Vec<Option<i32>>,
+    pub flaps: Vec<Option<i32>>,
+    pub gear: Vec<Option<i32>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -97,6 +99,8 @@ pub fn columns(track: &[TrackPoint]) -> TrackColumns {
     c.agl = opt(track, |p| p.agl_ft);
     c.g = opt(track, |p| p.g_load.map(|v| (v * 100.0).round() as i32));
     c.gnd = opt(track, |p| p.on_ground.map(|v| v as i32));
+    c.flaps = opt(track, |p| p.flaps);
+    c.gear = opt(track, |p| p.gear.map(|v| v as i32));
     c
 }
 
@@ -124,6 +128,8 @@ pub fn track(c: &TrackColumns) -> Vec<TrackPoint> {
                 agl_ft: get(&c.agl, i),
                 g_load: get(&c.g, i).map(|v| v as f32 / 100.0),
                 on_ground: get(&c.gnd, i).map(|v| v == 1),
+                flaps: get(&c.flaps, i),
+                gear: get(&c.gear, i).map(|v| v == 1),
             }
         })
         .collect()

@@ -4,7 +4,7 @@
 import { ScrollView, ListView, TextEdit } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
-import { App, FlightV } from "state.slint";
+import { App, FlightV, ReviewV } from "state.slint";
 import { Button, IconButton, Field, Segmented, TipArea, AText } from "widgets.slint";
 import { Panel, Heading, Metric, Pair, Score, MapView, ChartView, ListRow, Empty, Colors } from "parts.slint";
 import { LandingAnalysis } from "analysis.slint";
@@ -117,6 +117,53 @@ component FlightRow inherits Rectangle {
                     App.cmd("flight-open", f.id);
                 }
             }
+        }
+    }
+}
+
+/// Pozycja analizy lotu – klik przenosi odtwarzanie w to miejsce.
+component ReviewRow inherits ListRow {
+    in property <ReviewV> e;
+    height: 26px * Theme.scale;
+    clicked => {
+        App.cmd("replay-seek", root.e.pos);
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 10px;
+        Rectangle {
+            width: 8px;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: root.e.tone == 0 ? Colors.vfr : root.e.tone == 1 ? Colors.warn : Colors.ifr;
+            }
+        }
+        AText {
+            text: root.e.time;
+            font-family: Theme.mono;
+            font-size: Theme.fs;
+            color: Theme.text-dim;
+            vertical-alignment: center;
+        }
+        AText {
+            text: root.e.label;
+            font-family: Theme.font;
+            font-size: Theme.fs;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        AText {
+            text: root.e.note;
+            font-family: Theme.font;
+            font-size: Theme.fs-small;
+            color: Theme.text-dim;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
         }
     }
 }
@@ -323,6 +370,30 @@ component Detail inherits ScrollView {
             }
         }
         if App.analysis-index >= 0: LandingAnalysis { }
+        // Analiza całego lotu
+        if App.review-gates.length > 0 || App.review-events.length > 0 || App.review-clean: Panel {
+            VerticalLayout {
+                padding: 10px;
+                spacing: 2px;
+                Heading {
+                    text: @tr("Analiza lotu");
+                    icon: Icons.activity;
+                }
+                for e in App.review-gates: ReviewRow {
+                    e: e;
+                }
+                for e in App.review-events: ReviewRow {
+                    e: e;
+                }
+                if App.review-clean: AText {
+                    text: @tr("Bez przekroczeń prędkości, dużych przechyłów i odchyłek od planu.");
+                    font-family: Theme.font;
+                    font-size: Theme.fs-small;
+                    color: Theme.text-dim;
+                    wrap: word-wrap;
+                }
+            }
+        }
         // Zrzuty ekranu z tego lotu
         if App.detail-shots.length > 0: Panel {
             VerticalLayout {
@@ -603,7 +674,7 @@ export component Logbook inherits Rectangle {
                     vertical-stretch: 1;
                     icon: App.show-trash ? Icons.trash-2 : Icons.book-open;
                     title: App.show-trash ? @tr("Kosz jest pusty") : @tr("Brak lotów");
-                    text: App.show-trash ? "" : @tr("Loty zapisują się same podczas lotu w MSFS. Możesz też zaimportować archiwum .oab z telefonu albo ślad GPX.");
+                    text: App.show-trash ? "" : @tr("Loty zapisują się same podczas lotu w MSFS. Możesz też zaimportować archiwum .oab z telefonu, dziennik z Volanty albo SimToolkitPro (CSV, JSON, ZIP) lub ślad GPX.");
                 }
                 if App.flights.length > 0: ListView {
                     vertical-stretch: 1;

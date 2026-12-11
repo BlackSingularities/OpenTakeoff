@@ -58,6 +58,8 @@ struct Session {
     token: Mutex<Option<String>>,
     connected_at: i64,
     paired: AtomicBool,
+    /// Telefon zna wspólną checklistę (`features` w hello).
+    checklists: AtomicBool,
     rate_hz: AtomicU32,
     out: Sender<String>,
     closed: AtomicBool,
@@ -77,6 +79,15 @@ pub trait WebPages: Send + Sync {
     fn allow_lan(&self) -> bool;
 }
 
+/// Checklista wspólna z telefonem (docs/link-protocol.md, p. 6).
+pub trait ChecklistHandler: Send + Sync {
+    /// Numer zmiany – inny niż poprzednio oznacza nową treść do wysłania.
+    fn revision(&self) -> u64;
+    fn snapshot(&self) -> Option<Value>;
+    /// Polecenie z telefonu (cała wiadomość `checklist`).
+    fn apply(&self, msg: Value);
+}
+
 struct Inner {
     pairing: Arc<Pairing>,
     axes: Arc<AxisController>,
@@ -87,6 +98,7 @@ struct Inner {
     nav: Arc<NavDataService>,
     sync: RwLock<Option<Arc<dyn SyncHandler>>>,
     web: RwLock<Option<Arc<dyn WebPages>>>,
+    checklists: RwLock<Option<Arc<dyn ChecklistHandler>>>,
     stop: AtomicBool,
     port: AtomicU16,
     log: LogFn,
@@ -111,6 +123,7 @@ impl LinkServer {
                 nav,
                 sync: RwLock::new(None),
                 web: RwLock::new(None),
+                checklists: RwLock::new(None),
                 stop: AtomicBool::new(false),
                 port: AtomicU16::new(0),
                 log,
@@ -162,6 +175,10 @@ impl LinkServer {
 
     pub fn set_web(&self, pages: Arc<dyn WebPages>) {
         *self.inner.web.write() = Some(pages);
+    }
+
+    pub fn set_checklists(&self, handler: Arc<dyn ChecklistHandler>) {
+        *self.inner.checklists.write() = Some(handler);
     }
 
     pub fn source_name(&self) -> &'static str {
@@ -422,6 +439,7 @@ fn websocket(inner: Arc<Inner>, stream: TcpStream, rest: Vec<u8>, ip: String) {
         token: Mutex::new(None),
         connected_at: unix_ms(),
         paired: AtomicBool::new(false),
+        checklists: AtomicBool::new(false),
         rate_hz: AtomicU32::new(proto::DEFAULT_RATE_HZ),
         out: tx,
         closed: AtomicBool::new(false),
@@ -449,6 +467,7 @@ fn websocket(inner: Arc<Inner>, stream: TcpStream, rest: Vec<u8>, ip: String) {
     let mut last_ping = Instant::now();
     let mut next_tick = Instant::now();
     let mut credit = 0u32;
+    let mut checklist_rev: Option<u64> = None;
     let tick = Duration::from_millis(1000 / proto::MAX_RATE_HZ as u64);
     let close_reason: Option<(u16, &str)> = loop {
         if session.closed.load(Ordering::SeqCst) || inner.stop.load(Ordering::SeqCst) {
@@ -483,6 +502,17 @@ fn websocket(inner: Arc<Inner>, stream: TcpStream, rest: Vec<u8>, ip: String) {
             next_tick += tick;
             if Instant::now() > next_tick + tick * 4 {
                 next_tick = Instant::now() + tick;
+            }
+            if paired && session.checklists.load(Ordering::SeqCst) {
+                let handler = inner.checklists.read().clone();
+                if let Some(h) = handler {
+                    let rev = h.revision();
+                    if checklist_rev != Some(rev) {
+                        checklist_rev = Some(rev);
+                        let msg = json!({ "v": proto::VERSION, "type": "checklist", "checklist": h.snapshot() });
+                        let _ = ws.write(Message::Text(msg.to_string()));
+                    }
+                }
             }
             if paired {
                 credit += session.rate_hz.load(Ordering::SeqCst);
@@ -570,6 +600,15 @@ fn handle_message(inner: &Arc<Inner>, s: &Arc<Session>, text: &str, jobs: &Sende
         }
         "axis" => axis(inner, s, &m),
         "navdata_request" => navdata(inner, s, &m),
+        "checklist" => {
+            if !s.commands.try_take() {
+                return send(s, proto::error(id.as_deref(), codes::RATE_LIMITED, "Maksymalnie 50 komend na sekundę"));
+            }
+            let handler = inner.checklists.read().clone();
+            if let (Some(h), Ok(v)) = (handler, serde_json::from_str::<Value>(text)) {
+                h.apply(v);
+            }
+        }
         other => send(s, proto::error(id.as_deref(), codes::UNKNOWN_TYPE, &format!("Nieznany typ wiadomości: {other}"))),
     }
 }
@@ -591,6 +630,8 @@ fn hello(inner: &Arc<Inner>, s: &Arc<Session>, m: &Incoming) {
             }
             let rate = m.int("rateHz").unwrap_or(proto::DEFAULT_RATE_HZ as i64).clamp(proto::MIN_RATE_HZ as i64, proto::MAX_RATE_HZ as i64) as u32;
             s.rate_hz.store(rate, Ordering::SeqCst);
+            let shared = m.get("features").and_then(|f| f.as_array()).is_some_and(|f| f.iter().any(|x| x.as_str() == Some("checklists")));
+            s.checklists.store(shared, Ordering::SeqCst);
             s.paired.store(true, Ordering::SeqCst);
             *s.token.lock() = Some(token.clone());
             let name = s.name.lock().clone();

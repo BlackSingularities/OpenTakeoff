@@ -50,8 +50,8 @@ msgstr "Análisis del aterrizaje"
 msgid "Anuluj"
 msgstr "Cancelar"
 
-msgid "Archiwum .oab z telefonu albo ślad GPX"
-msgstr "Archivo .oab del teléfono o traza GPX"
+msgid "Archiwum .oab z telefonu, dziennik z Volanty albo SimToolkitPro (CSV, JSON, ZIP) lub ślad GPX"
+msgstr "Archivo .oab del teléfono, diario de Volanta o SimToolkitPro (CSV, JSON, ZIP) o traza GPX"
 
 msgid "Archiwum lotów (zaznaczone albo wszystkie) – do telefonu lub kopii zapasowej"
 msgstr "Archivo de vuelos (seleccionados o todos) – para el teléfono o una copia de seguridad"
@@ -722,8 +722,8 @@ msgstr "Vuelos"
 msgid "Loty zapisują się same po starcie w MSFS albo w telefonie."
 msgstr "Los vuelos se graban solos tras el despegue en MSFS o en el teléfono."
 
-msgid "Loty zapisują się same podczas lotu w MSFS. Możesz też zaimportować archiwum .oab z telefonu albo ślad GPX."
-msgstr "Los vuelos se graban solos al volar en MSFS. También puedes importar un archivo .oab del teléfono o una traza GPX."
+msgid "Loty zapisują się same podczas lotu w MSFS. Możesz też zaimportować archiwum .oab z telefonu, dziennik z Volanty albo SimToolkitPro (CSV, JSON, ZIP) lub ślad GPX."
+msgstr "Los vuelos se graban solos al volar en MSFS. También puedes importar un archivo .oab del teléfono, un diario de Volanta o SimToolkitPro (CSV, JSON, ZIP) o una traza GPX."
 
 msgid "Lądowania"
 msgstr "Aterrizajes"
@@ -5523,3 +5523,105 @@ msgstr "Volver a cargar el pronóstico"
 
 msgid "Prognoza modelu globalnego i teren z Open-Meteo, każdy punkt z godziny przelotu nad nim. Wznoszenie i zniżanie 500 ft/min, prędkość TAS i poziom z planu. Tylko do symulatora."
 msgstr "Pronóstico del modelo global y terreno de Open-Meteo, cada punto a la hora en que pasas sobre él. Ascenso y descenso a 500 ft/min, TAS y nivel del plan. Solo para el simulador."
+
+msgid "Zaimportowano: {a}, bez daty albo znanego lotniska: {n}"
+msgstr "Importado: {a}; sin fecha o aeropuerto conocido: {n}"
+
+msgid "W pliku nie ma lotów"
+msgstr "No hay vuelos en este archivo"
+
+msgid "{name}: gotowe"
+msgstr "{name}: completada"
+
+msgid "za szybko o {d} kt"
+msgstr "{d} kt de más"
+
+msgid "za wolno o {d} kt"
+msgstr "{d} kt de menos"
+
+msgid "opadanie {vs} ft/min"
+msgstr "descenso {vs} ft/min"
+
+msgid "przechył {b}°"
+msgstr "alabeo {b}°"
+
+msgid "podwozie schowane"
+msgstr "tren arriba"
+
+msgid "klapy jeszcze nie do lądowania"
+msgstr "flaps aún no en configuración de aterrizaje"
+
+msgid "{height} ft: stabilnie"
+msgstr "{height} ft: estable"
+
+msgid "{height} ft: niestabilnie"
+msgstr "{height} ft: inestable"
+
+msgid "Za szybko na klapach"
+msgstr "Velocidad de flaps superada"
+
+msgid "położenie {n}: {d} kt ponad dopuszczalną"
+msgstr "posición {n}: {d} kt sobre el límite"
+
+msgid "Ponad 250 kt poniżej 10 000 ft"
+msgstr "Más de 250 kt por debajo de 10 000 ft"
+
+msgid "do {v} kt"
+msgstr "hasta {v} kt"
+
+msgid "Duży przechył"
+msgstr "Alabeo pronunciado"
+
+msgid "do {v}°"
+msgstr "hasta {v}°"
+
+msgid "Szybkie opadanie blisko ziemi"
+msgstr "Descenso rápido cerca del suelo"
+
+msgid "do {v} ft/min"
+msgstr "hasta {v} ft/min"
+
+msgid "Poza trasą planu"
+msgstr "Fuera de la ruta del plan"
+
+msgid "do {d} NM od planu"
+msgstr "hasta {d} NM del plan"
+
+msgid "Przyziemienie: {s}"
+msgstr "Toma: {s}"
+
+msgid "Analiza lotu"
+msgstr "Análisis del vuelo"
+
+msgid "Bez przekroczeń prędkości, dużych przechyłów i odchyłek od planu."
+msgstr "Sin excesos de velocidad, alabeos pronunciados ni desvíos del plan."
+
+msgid "Lista zmienia się sama według fazy lotu: uruchomienie, kołowanie, po starcie, przelot, zniżanie, podejście, lądowanie, postój"
+msgstr "La lista sigue la fase del vuelo: arranque, rodaje, tras el despegue, crucero, descenso, aproximación, aterrizaje, estacionamiento"
+
+msgid "Zapowiedzi głosowe"
+msgstr "Avisos de voz"
+
+msgid "Wysokości i „Retard”"
+msgstr "Alturas y «Retard»"
+
+msgid "Na podejściu 2500–10 ft i „Retard”, przy starcie „80 knots” i „Positive rate”. Po angielsku, głosem Windows."
+msgstr "En aproximación 2500–10 ft y «Retard», en el despegue «80 knots» y «Positive rate». En inglés, con la voz de Windows."
+
+msgid "Ostrzeżenia"
+msgstr "Advertencias"
+
+msgid "Przeciągnięcie i przekroczenie prędkości"
+msgstr "Pérdida y exceso de velocidad"
+
+msgid "Czytanie checklist"
+msgstr "Leer las listas en voz alta"
+
+msgid "Po odhaczeniu pozycji czyta następną"
+msgstr "Lee el siguiente punto al marcar uno"
+
+msgid "Głośność"
+msgstr "Volumen"
+
+msgid "Wypróbuj"
+msgstr "Probar"

@@ -153,6 +153,11 @@ pub fn refresh() {
         has_data: snap.is_some(),
         title: SharedString::from(snap.as_ref().map(|s| s.aircraft.title.clone()).unwrap_or_default()),
         square: avionics::eicas::has_square(style) && d.engines.len() <= 2,
+        sd_page: if avionics::systems::available(&d, set.sd_page) { set.sd_page } else { 0 },
+        sd_fuel: avionics::systems::available(&d, avionics::systems::FUEL),
+        sd_elec: avionics::systems::available(&d, avionics::systems::ELEC),
+        sd_hyd: avionics::systems::available(&d, avionics::systems::HYD),
+        sd_door: avionics::systems::available(&d, avionics::systems::DOOR),
     });
     // Kokpit: PFD + ND + silniki; Zegary: panel analogowy + silniki; Wszystko: PFD, ND, panel, silniki
     if layout != 1 {
@@ -172,7 +177,7 @@ pub fn refresh() {
     }
     if layout != 1 && avionics::eicas::has_square(style) {
         if let Some((w, h)) = px(SD) {
-            app.set_instr_sd(avionics::render_sd(style, &d, w, h));
+            app.set_instr_sd(avionics::render_sd(style, &d, set.sd_page, w, h));
         }
     }
     if layout != 0 {
@@ -212,6 +217,7 @@ pub fn cmd(id: &str, arg: &str) -> bool {
                 let i: usize = arg.parse().unwrap_or(0);
                 s.s.instr_style = if i == 0 { String::new() } else { DisplayStyle::ALL.get(i - 1).map(|d| d.key().to_string()).unwrap_or_default() };
             }
+            "sd-page" => s.s.sd_page = arg.parse().unwrap_or(0),
             "instr-layout" => s.s.instr_layout = arg.parse().unwrap_or(0),
             "nd-range" => {
                 let d: i32 = arg.parse().unwrap_or(0);

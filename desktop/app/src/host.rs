@@ -93,6 +93,7 @@ impl Host {
         let server = LinkServer::new(pairing.clone(), axes.clone(), nav.clone(), version(), Arc::new(log_line));
         server.set_sync(logbook.clone());
         server.set_web(crate::web::pages());
+        server.set_checklists(crate::checklists::link());
         let mut rec = Recorder::new(
             Box::new(|lat, lon| airports::db().map(|d| d.runways_near(lat, lon)).unwrap_or_default()),
             Box::new(|lat, lon| airports::db().and_then(|d| d.nearest(lat, lon).map(|a| a.ident.clone()))),

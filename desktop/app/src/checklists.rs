@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use opentakeoff_core::lang::{self, tr};
 use opentakeoff_core::proto::FlightState;
 use opentakeoff_core::{log, paths, trf};
+use parking_lot::Mutex;
 use regex::Regex;
 use serde::Deserialize;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -86,6 +87,14 @@ impl Default for Txt {
 }
 
 impl Txt {
+    /// Wszystkie wersje językowe razem (do rozpoznania rodzaju listy).
+    fn all(&self) -> String {
+        match self {
+            Txt::One(s) => s.to_lowercase(),
+            Txt::Many(m) => m.values().map(|s| s.to_lowercase()).collect::<Vec<_>>().join("\n"),
+        }
+    }
+
     /// Tekst w języku interfejsu; brak – angielski, polski albo pierwszy z brzegu.
     fn get(&self) -> String {
         match self {
@@ -159,6 +168,9 @@ struct St {
     /// Prędkości z kalkulatorów osiągów (karta Narzędzia): start i lądowanie.
     perf_to: String,
     perf_ldg: String,
+    phase: crate::phase::Tracker,
+    /// Pozycja przeczytana ostatnio na głos: (lista, pozycja).
+    spoken: Option<(usize, usize)>,
 }
 
 thread_local! {
@@ -170,7 +182,7 @@ fn with<R>(f: impl FnOnce(&mut St) -> R) -> R {
         let mut s = s.borrow_mut();
         let st = s.get_or_insert_with(|| {
             let (sets, errors) = load_sets();
-            St { sets, errors, cur: None, detected: false, aircraft: String::new(), list: 0, marks: Vec::new(), live: Vec::new(), connected: false, shown: String::new(), perf_to: String::new(), perf_ldg: String::new() }
+            St { sets, errors, cur: None, detected: false, aircraft: String::new(), list: 0, marks: Vec::new(), live: Vec::new(), connected: false, shown: String::new(), perf_to: String::new(), perf_ldg: String::new(), phase: Default::default(), spoken: None }
         });
         f(st)
     })
@@ -405,6 +417,59 @@ fn reset_marks(st: &mut St) {
     st.list = 0;
     st.live.clear();
     st.shown.clear();
+    st.spoken = None;
+    st.phase = Default::default();
+}
+
+/// Przechodzi do listy właściwej dla nowej fazy lotu.
+fn follow(st: &mut St, s: &FlightState) -> bool {
+    use crate::phase::Change;
+    let change = st.phase.update(s, engines_running(s), std::time::Instant::now());
+    let (phase, back) = match change {
+        Change::None => return false,
+        Change::Forward(p) => (p, false),
+        Change::Back(p) => (p, true),
+    };
+    if back && phase == crate::phase::Phase::Started {
+        // Kolejny lot tym samym samolotem – wszystko od nowa
+        let tracker = std::mem::take(&mut st.phase);
+        reset_marks(st);
+        st.phase = tracker;
+    }
+    let Some(set) = st.cur.and_then(|i| st.sets.get(i)) else { return false };
+    let names: Vec<String> = set.lists.iter().map(|l| l.name.all()).collect();
+    let Some(i) = phase.find(&names) else { return back };
+    if back {
+        // Odejście albo krąg – listy od tego miejsca jeszcze raz
+        for marks in st.marks.iter_mut().skip(i) {
+            marks.iter_mut().for_each(|m| *m = Mark::default());
+        }
+    } else if i <= st.list {
+        return false;
+    }
+    select_list(st, i);
+    true
+}
+
+/// Czyta na głos następną nieodhaczoną pozycję bieżącej listy (gdy się zmieniła).
+fn speak(st: &mut St) {
+    let li = st.list;
+    let Some(list) = st.cur.and_then(|i| st.sets.get(i)).and_then(|s| s.lists.get(li)) else { return };
+    let next = st.marks.get(li).and_then(|m| m.iter().position(|x| !x.done)).unwrap_or(list.items.len());
+    let key = (li, next);
+    let before = st.spoken.replace(key);
+    // Pierwsze ustawienie po wyborze zestawu – cisza
+    if before.is_none() || before == Some(key) {
+        return;
+    }
+    let english = |t: &Txt| matches!(t, Txt::One(_));
+    match list.items.get(next) {
+        Some(it) => {
+            let name = if before.is_some_and(|b| b.0 != li) { format!("{}. ", list.name.get()) } else { String::new() };
+            crate::callouts::say_checklist(&format!("{name}{}. {}", it.item.get(), it.resp.get()), english(&it.item));
+        }
+        None => crate::callouts::say_checklist(&trf!("{name}: gotowe", name = list.name.get()), english(&list.name)),
+    }
 }
 
 /// Zestaw dla samolotu: ręczny wybór, nazwa samolotu, styl kabiny.
@@ -447,8 +512,13 @@ fn manual_choice() -> String {
 pub fn tick(visible: bool) {
     let snap = state().borrow().host.snapshot();
     let manual = manual_choice();
+    let follow_phase = state().borrow().s.checklist_follow;
+    let inbox = std::mem::take(&mut *INBOX.lock());
     let changed = with(|st| {
         let mut changed = st.connected != snap.is_some();
+        for m in &inbox {
+            changed |= from_phone(st, m);
+        }
         st.connected = snap.is_some();
         if let Some(s) = &snap {
             let title = s.aircraft.title.trim().to_string();
@@ -460,6 +530,9 @@ pub fn tick(visible: bool) {
                 if st.cur == keep {
                     reset_marks(st);
                 }
+                changed = true;
+            }
+            if follow_phase && follow(st, s) {
                 changed = true;
             }
         }
@@ -494,6 +567,9 @@ pub fn tick(visible: bool) {
             st.live = live;
             changed = true;
         }
+        if changed {
+            speak(st);
+        }
         changed
     });
     if visible || changed {
@@ -522,6 +598,7 @@ fn publish(force: bool) {
             return;
         }
         st.shown = key;
+        share(st);
         let sets: Vec<ClSetV> = st
             .sets
             .iter()
@@ -530,6 +607,7 @@ fn publish(force: bool) {
             .collect();
         app.set_cl_sets(model(sets));
         app.set_cl_auto(manual_choice().is_empty());
+        app.set_cl_follow(state().borrow().s.checklist_follow);
         app.set_cl_errors(ss(st.errors.join("\n")));
         app.set_cl_folder(ss(user_dir().display().to_string()));
         app.set_cl_connected(st.connected);
@@ -615,6 +693,105 @@ fn perf_note(item: &str, resp: &str, note: String, to: &str, ldg: &str) -> Strin
     }
 }
 
+// ---------- wspólna lista z telefonem ----------
+
+/// Ostatni stan dla telefonów: numer zmiany i treść (None – brak zestawu).
+static SHARED: Mutex<(u64, Option<serde_json::Value>)> = Mutex::new((0, None));
+/// Polecenia z telefonów, wykonywane w wątku okna.
+static INBOX: Mutex<Vec<serde_json::Value>> = Mutex::new(Vec::new());
+
+struct Link;
+
+impl opentakeoff_core::server::ChecklistHandler for Link {
+    fn revision(&self) -> u64 {
+        SHARED.lock().0
+    }
+    fn snapshot(&self) -> Option<serde_json::Value> {
+        SHARED.lock().1.clone()
+    }
+    fn apply(&self, msg: serde_json::Value) {
+        let mut q = INBOX.lock();
+        if q.len() < 100 {
+            q.push(msg);
+        }
+    }
+}
+
+pub fn link() -> std::sync::Arc<dyn opentakeoff_core::server::ChecklistHandler> {
+    std::sync::Arc::new(Link)
+}
+
+fn share(st: &St) {
+    use serde_json::json;
+    let value = st.cur.and_then(|i| st.sets.get(i)).map(|set| {
+        let lists: Vec<serde_json::Value> = set
+            .lists
+            .iter()
+            .enumerate()
+            .map(|(li, l)| {
+                let marks = st.marks.get(li).map(|m| m.as_slice()).unwrap_or(&[]);
+                let items: Vec<serde_json::Value> = l
+                    .items
+                    .iter()
+                    .enumerate()
+                    .map(|(i, it)| {
+                        let m = marks.get(i).copied().unwrap_or_default();
+                        json!({
+                            "item": it.item.get(),
+                            "resp": it.resp.get(),
+                            "note": perf_note(&it.item.get(), &it.resp.get(), it.note.get(), &st.perf_to, &st.perf_ldg),
+                            "auto": !it.auto.trim().is_empty(),
+                            "done": m.done,
+                        })
+                    })
+                    .collect();
+                json!({ "name": l.name.get(), "items": items })
+            })
+            .collect();
+        json!({ "id": set.id, "name": set.name, "current": st.list, "lists": lists })
+    });
+    let mut g = SHARED.lock();
+    if g.1 != value {
+        g.0 += 1;
+        g.1 = value;
+    }
+}
+
+/// Polecenie z telefonu: `toggle` (list, item, done), `list` (list), `reset`. Zwraca, czy coś zmieniło.
+fn from_phone(st: &mut St, m: &serde_json::Value) -> bool {
+    let num = |k: &str| m.get(k).and_then(|v| v.as_u64()).map(|v| v as usize);
+    // Telefon mógł wysłać polecenie do poprzedniego zestawu
+    let id = st.cur.and_then(|i| st.sets.get(i)).map(|s| s.id.as_str());
+    if m.get("set").and_then(|v| v.as_str()) != id {
+        return false;
+    }
+    match m.get("op").and_then(|v| v.as_str()) {
+        Some("toggle") => {
+            let (Some(l), Some(i)) = (num("list"), num("item")) else { return false };
+            let Some(x) = st.marks.get_mut(l).and_then(|v| v.get_mut(i)) else { return false };
+            let on = m.get("done").and_then(|v| v.as_bool()).unwrap_or(!x.done);
+            if on == x.done {
+                return false;
+            }
+            x.blocked = !on && (x.auto || x.blocked);
+            x.done = on;
+            x.auto = false;
+            select_list(st, l);
+            true
+        }
+        Some("list") => {
+            let Some(l) = num("list") else { return false };
+            select_list(st, l);
+            true
+        }
+        Some("reset") => {
+            reset_marks(st);
+            true
+        }
+        _ => false,
+    }
+}
+
 // ---------- polecenia ----------
 
 fn select_list(st: &mut St, i: usize) {
@@ -672,6 +849,12 @@ pub fn cmd(id: &str, arg: &str) -> bool {
             let i = st.list + 1;
             select_list(st, i);
         }),
+        "cl-follow" => {
+            let st = state();
+            let mut b = st.borrow_mut();
+            b.s.checklist_follow = arg == "1";
+            b.s.save();
+        }
         "cl-prev" => with(|st| {
             let i = st.list.saturating_sub(1);
             select_list(st, i);
@@ -780,6 +963,7 @@ pub fn cmd(id: &str, arg: &str) -> bool {
         }
         _ => return false,
     }
+    with(speak);
     publish(true);
     true
 }
@@ -830,6 +1014,26 @@ mod tests {
         let text = r#"{"id":"x","lists":[{"name":"A","items":[{"item":"X","resp":"Y","auto":"foo>1"}]}]}"#;
         assert!(parse(text, "x.json", true, &mut errors).is_some());
         assert_eq!(errors.len(), 1);
+    }
+
+    #[test]
+    fn builtin_lists_follow_phases() {
+        use crate::phase::Phase::*;
+        let mut errors = Vec::new();
+        for &(file, text) in BUILTIN {
+            let s = parse(text, file, false, &mut errors).expect(file);
+            let names: Vec<String> = s.lists.iter().map(|l| l.name.all()).collect();
+            // Kolejne fazy nie cofają listy
+            let mut last = 0;
+            for p in [BeforeStart, Started, Taxi, LineUp, Climb, Cruise, Descent, Approach, Landing, AfterLanding, Shutdown] {
+                if let Some(i) = p.find(&names) {
+                    assert!(i >= last || p == Started || p == Taxi, "{file}: {p:?} → {}", names[i]);
+                    last = last.max(i);
+                }
+            }
+            assert!(Shutdown.find(&names).is_some(), "{file}");
+            assert!(AfterLanding.find(&names).is_some() || file.contains("b7"), "{file}");
+        }
     }
 
     #[test]

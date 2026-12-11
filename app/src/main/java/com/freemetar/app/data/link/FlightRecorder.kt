@@ -20,6 +20,8 @@ data class TrackPoint(
     val vsFpm: Int? = null, val iasKt: Int? = null, val hdg: Int? = null,
     /** Przechylenie i pochylenie (°, dokładność 0,1), wysokość nad terenem, przeciążenie, na ziemi — do analizy pilotażu. */
     val bankDeg: Float? = null, val pitchDeg: Float? = null, val aglFt: Int? = null, val gLoad: Float? = null, val onGround: Boolean? = null,
+    /** Położenie dźwigni klap i wypuszczone podwozie. */
+    val flaps: Int? = null, val gear: Boolean? = null,
 )
 
 /** Znacznik na osi czasu lotu: ręczny (z kokpitu lub odtwarzania) z opisem. */
@@ -76,6 +78,7 @@ class FlightRecorder(
         (s.attitude.hdgTrueDeg ?: s.attitude.trackTrueDeg)?.let { ((it % 360 + 360) % 360).toInt() },
         s.attitude.bankDeg?.toFloat(), s.attitude.pitchDeg?.toFloat(),
         (s.avionics?.radioAltFt ?: s.position.altAglFt)?.toInt(), s.avionics?.gForce?.toFloat(), s.aircraft.onGround,
+        s.controls.flapsIndex, s.controls.gearDown,
     )
     private val markers = ArrayList<FlightMarker>()
 

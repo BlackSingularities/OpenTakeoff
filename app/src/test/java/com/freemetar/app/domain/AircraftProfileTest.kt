@@ -18,6 +18,14 @@ class AircraftProfileTest {
         assertEquals(AircraftProfile.B787, detect(null, "B787", engine = "jet"))
         assertEquals(AircraftProfile.ATR72, detect("ATR 72-600", category = "airliner", engine = "turboprop"))
         assertEquals(AircraftProfile.E190, detect("Embraer E190", category = "airliner", engine = "jet"))
+        assertEquals(AircraftProfile.A320, detect("FNX321 CFM", "A21N", "airliner", "jet"))
+        assertEquals(AircraftProfile.B737, detect("iFly 737 MAX 8", "B38M", "airliner", "jet"))
+        assertEquals(AircraftProfile.B737, detect("TFDi Design MD-11F", category = "airliner", engine = "jet"))
+        assertEquals(AircraftProfile.B787, detect("BlueBird 757-200", "B752", "airliner", "jet"))
+        assertEquals(AircraftProfile.E190, detect("Aerosoft CRJ 900", "CRJ9", "airliner", "jet"))
+        assertEquals(AircraftProfile.E190, detect("Just Flight Avro RJ100", category = "airliner", engine = "jet"))
+        assertEquals(AircraftProfile.E190, detect("Cessna Citation CJ4", "C25C", "bizjet", "jet"))
+        assertEquals(AircraftProfile.ATR72, detect("De Havilland Dash 8 Q400", "DH8D", "airliner", "turboprop"))
     }
 
     @Test

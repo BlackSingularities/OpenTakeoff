@@ -35,6 +35,9 @@ data class TrackColumns(
     val agl: List<Int?> = emptyList(),
     val g: List<Int?> = emptyList(),
     val gnd: List<Int?> = emptyList(),
+    /** Dźwignia klap i podwozie (1 wypuszczone). */
+    val flaps: List<Int?> = emptyList(),
+    val gear: List<Int?> = emptyList(),
 )
 
 @Serializable
@@ -67,6 +70,7 @@ object FlightArchive {
             track.first().t, dt, dLat, dLon, dAlt, track.map { it.gsKt }, track.map { it.vsFpm }, track.map { it.iasKt }, track.map { it.hdg },
             bank = opt { p -> p.bankDeg?.let { (it * 10).roundToInt() } }, pitch = opt { p -> p.pitchDeg?.let { (it * 10).roundToInt() } },
             agl = opt { it.aglFt }, g = opt { p -> p.gLoad?.let { (it * 100).roundToInt() } }, gnd = opt { p -> p.onGround?.let { if (it) 1 else 0 } },
+            flaps = opt { it.flaps }, gear = opt { p -> p.gear?.let { if (it) 1 else 0 } },
         )
     }
 
@@ -78,6 +82,7 @@ object FlightArchive {
                 t, la / SCALE, lo / SCALE, alt, c.gs.getOrElse(i) { 0 }, c.vs.getOrNull(i), c.ias.getOrNull(i), c.hdg.getOrNull(i),
                 c.bank.getOrNull(i)?.let { it / 10f }, c.pitch.getOrNull(i)?.let { it / 10f }, c.agl.getOrNull(i),
                 c.g.getOrNull(i)?.let { it / 100f }, c.gnd.getOrNull(i)?.let { it == 1 },
+                c.flaps.getOrNull(i), c.gear.getOrNull(i)?.let { it == 1 },
             )
         }
     }
@@ -111,7 +116,9 @@ object FlightArchive {
         val overlap = minOf(a.end, b.end) - maxOf(a.start, b.start)
         val shorter = minOf(a.end - a.start, b.end - b.start).coerceAtLeast(1)
         val aircraftOk = a.aircraft == null || b.aircraft == null || a.aircraft.equals(b.aircraft, ignoreCase = true)
-        return overlap > 0 && overlap * 2 > shorter && aircraftOk
+        // Lot z innego programu: samolot bywa nazwany inaczej, ale trasa i czas się zgadzają
+        val sameRoute = a.from != null && a.to != null && a.from == b.from && a.to == b.to
+        return overlap > 0 && overlap * 2 > shorter && (aircraftOk || sameRoute)
     }
 
     /** Przybliżona liczba punktów na sekundę dla odstępu w ms — do opisu w ustawieniach. */
@@ -126,6 +133,7 @@ class FlightLogStore(private val context: Context) {
     suspend fun load(): List<FlightLog> = withContext(Dispatchers.IO) {
         val src = if (file.exists()) file else legacy
         if (!src.exists()) emptyList() else runCatching { FlightArchive.decode(src.readBytes()) }.getOrDefault(emptyList())
+            .also { com.freemetar.app.widget.MetarWidget.rememberFlights(context, it) }
     }
 
     suspend fun save(list: List<FlightLog>) = withContext(Dispatchers.IO) {
@@ -134,6 +142,7 @@ class FlightLogStore(private val context: Context) {
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
         // Po pierwszym zapisie w nowym formacie stary plik nie jest już potrzebny
         if (legacy.exists()) legacy.delete()
+        com.freemetar.app.widget.MetarWidget.rememberFlights(context, list)
     }
 
     private val draft = File(context.filesDir, "flight-in-progress.oab")

@@ -2,6 +2,7 @@
 //! Część modułu `app` – wspólne pomocnicze funkcje i importy z `super`.
 
 use super::*;
+use opentakeoff_core::logbook::review;
 
 // ---------- Dziennik ----------
 
@@ -195,6 +196,20 @@ pub fn open_flight(id: &str) {
     let markers: Vec<MarkerV> =
         f.markers.iter().map(|m| MarkerV { t: (m.t / 1000) as i32, time: ss(fmt::clock(m.t)), label: ss(&m.label), pos: ((m.t - t.first().map(|p| p.t).unwrap_or(f.start)) as f32 / span).clamp(0.0, 1.0) }).collect();
     app.set_detail_markers(model(markers));
+    let t0 = t.first().map(|p| p.t).unwrap_or(f.start);
+    let rows = |items: &[review::Item]| -> slint::ModelRc<ReviewV> {
+        model(
+            items
+                .iter()
+                .map(|e| ReviewV { time: ss(fmt::clock(e.t)), label: ss(&e.title), note: ss(&e.note), tone: e.tone, pos: ((e.t - t0) as f32 / span).clamp(0.0, 1.0) })
+                .collect(),
+        )
+    };
+    let rv = review::build(&f, &flight_plan(&meta, &f));
+    app.set_review_gates(rows(&rv.gates));
+    app.set_review_events(rows(&rv.events));
+    app.set_review_clean(rv.events.is_empty() && f.track.len() >= 30);
+    st.review = rv;
     let shots: Vec<ShotV> = crate::shots::for_flight(&f)
         .iter()
         .map(|s| ShotV {
@@ -219,6 +234,14 @@ pub fn open_flight(id: &str) {
     drop(st);
     render_flight_map();
     update_cursor();
+}
+
+/// Trasa do porównania: zapisana z lotem, a gdy jej nie ma – bieżący plan na tej samej trasie.
+fn flight_plan(meta: &opentakeoff_core::logbook::FlightMeta, f: &FlightLog) -> Vec<(f64, f64)> {
+    if !meta.plan.is_empty() {
+        return meta.plan.clone();
+    }
+    crate::simbrief::plan_for(f.from.as_deref(), f.to.as_deref())
 }
 
 pub(super) fn show_analysis(app: &App, f: &FlightLog, idx: Option<usize>) {
@@ -287,6 +310,18 @@ pub fn render_flight_map() {
     for (i, l) in f.all_landings().iter().enumerate() {
         if let Some(p) = l.at.and_then(|at| f.track.iter().min_by_key(|p| (p.t - at).abs())) {
             ov.points.push(Point { lat: p.lat, lon: p.lon, label: format!("{} {} · {}", tr("Lądowanie"), i + 1, l.score), kind: 2, alt: None });
+        }
+    }
+    // Analiza lotu: zdarzenia na torze, odcinek zdarzenia zaznaczony kolorem
+    for e in st.review.gates.iter().filter(|g| g.tone > 0).chain(st.review.events.iter()) {
+        let color = if e.tone >= 2 { [255, 80, 95, 255] } else { [255, 190, 60, 255] };
+        let i = f.track.partition_point(|p| p.t < e.t);
+        let j = f.track.partition_point(|p| p.t <= e.end);
+        if j > i + 1 {
+            ov.tracks.push(Track { pts: f.track[i..j].iter().map(|p| (p.lat, p.lon, p.alt_ft)).collect(), color: Some(color), width: 6.0, wall: false });
+        }
+        if let Some(p) = f.track.get(i) {
+            ov.points.push(Point { lat: p.lat, lon: p.lon, label: e.title.clone(), kind: 2, alt: None });
         }
     }
     for m in &f.markers {

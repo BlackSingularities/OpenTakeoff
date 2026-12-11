@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_name">METAR i ostatni lot</string>
+    <string name="widget_description">Pogoda wybranego lotniska i ostatni lot z dziennika</string>
+</resources>

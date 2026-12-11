@@ -13,7 +13,9 @@ pub type HResult = i32;
 pub const DATATYPE_FLOAT64: u32 = 4;
 pub const DATATYPE_STRING64: u32 = 7;
 pub const DATATYPE_STRING256: u32 = 9;
+pub const PERIOD_NEVER: u32 = 0;
 pub const PERIOD_VISUAL_FRAME: u32 = 2;
+pub const PERIOD_SECOND: u32 = 4;
 pub const OBJECT_ID_USER: u32 = 0;
 pub const UNUSED: u32 = 0xFFFF_FFFF;
 pub const GROUP_PRIORITY_HIGHEST: u32 = 1;
@@ -24,6 +26,7 @@ pub const RECV_OPEN: u32 = 2;
 pub const RECV_QUIT: u32 = 3;
 pub const RECV_EVENT: u32 = 4;
 pub const RECV_SIMOBJECT_DATA: u32 = 8;
+pub const RECV_SYSTEM_STATE: u32 = 15;
 pub const RECV_AIRPORT_LIST: u32 = 18;
 pub const RECV_VOR_LIST: u32 = 19;
 pub const RECV_NDB_LIST: u32 = 20;
@@ -47,6 +50,7 @@ type FnAddFacility = unsafe extern "system" fn(Handle, u32, *const c_char) -> HR
 type FnRequestFacility = unsafe extern "system" fn(Handle, u32, u32, *const c_char, *const c_char) -> HResult;
 type FnRequestFacilityEx1 = unsafe extern "system" fn(Handle, u32, u32, *const c_char, *const c_char, c_char) -> HResult;
 type FnRequestList = unsafe extern "system" fn(Handle, u32, u32) -> HResult;
+type FnRequestState = unsafe extern "system" fn(Handle, u32, *const c_char) -> HResult;
 type FnLastPacket = unsafe extern "system" fn(Handle, *mut u32) -> HResult;
 
 pub struct Api {
@@ -64,6 +68,7 @@ pub struct Api {
     request_facility: Option<FnRequestFacility>,
     request_facility_ex1: Option<FnRequestFacilityEx1>,
     request_list: Option<FnRequestList>,
+    request_state: Option<FnRequestState>,
     last_packet: FnLastPacket,
 }
 
@@ -115,6 +120,7 @@ fn load() -> Result<Api, String> {
             request_facility: opt!("SimConnect_RequestFacilityData"),
             request_facility_ex1: opt!("SimConnect_RequestFacilityData_EX1"),
             request_list: opt!("SimConnect_RequestFacilitiesList_EX1"),
+            request_state: opt!("SimConnect_RequestSystemState"),
             last_packet: req!("SimConnect_GetLastSentPacketID"),
             _lib: lib,
         })
@@ -202,6 +208,13 @@ impl Conn {
     pub fn subscribe(&self, id: u32, name: &str) -> HResult {
         let n = cs(name);
         unsafe { (self.api.subscribe)(self.h, id, n.as_ptr()) }
+    }
+
+    /// Stan symulatora (np. „AircraftLoaded”) – odpowiedź przychodzi jako RECV_SYSTEM_STATE.
+    pub fn request_state(&self, req: u32, name: &str) -> HResult {
+        let Some(f) = self.api.request_state else { return -1 };
+        let n = cs(name);
+        unsafe { f(self.h, req, n.as_ptr()) }
     }
 
     pub fn has_facilities(&self) -> bool {

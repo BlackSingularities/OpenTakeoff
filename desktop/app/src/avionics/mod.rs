@@ -15,6 +15,7 @@ pub mod gauges;
 pub mod gfx;
 pub mod nd;
 pub mod simlayer;
+pub mod systems;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -128,10 +129,12 @@ pub fn render_nd(style: DisplayStyle, d: &FlightData, w: u32, h: u32, range_nm: 
 
 /// Zegary silnika i systemów (każdy silnik: N1/RPM, EGT, przepływ paliwa) + paliwo, klapy, podwozie, trym.
 /// Drugi kwadratowy ekran obok ekranu silników (SD Airbusa, prawa część EICAS/EWD pozostałych typów).
-pub fn render_sd(style: DisplayStyle, d: &FlightData, w: u32, h: u32) -> slint::Image {
+pub fn render_sd(style: DisplayStyle, d: &FlightData, page: i32, w: u32, h: u32) -> slint::Image {
     let mut c = Canvas::new(w, h);
     let (wf, hf) = (c.width(), c.height());
-    eicas::draw_secondary(&mut c, d, style, wf, hf);
+    if !systems::draw(&mut c, d, page, wf, hf) {
+        eicas::draw_secondary(&mut c, d, style, wf, hf);
+    }
     c.into_image()
 }
 

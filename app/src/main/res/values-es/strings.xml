@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_name">METAR y último vuelo</string>
+    <string name="widget_description">El tiempo del aeropuerto elegido y el último vuelo del diario</string>
+</resources>

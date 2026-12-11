@@ -204,7 +204,7 @@ fn render_all() {
                 avionics::render_nd(style, &d, pw, ph, range, set.nd_rose, &route, &fixes, layers)
             }
             2 => avionics::render_engines(style, &d, pw, ph),
-            3 => avionics::render_sd(style, &d, pw, ph),
+            3 => avionics::render_sd(style, &d, set.sd_page, pw, ph),
             _ => {
                 let kind = match style {
                     DisplayStyle::Heli => gauges::Kind::Heli,

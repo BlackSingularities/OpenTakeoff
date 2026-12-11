@@ -115,7 +115,35 @@ component ParamCard inherits Rectangle {
 
 /// Kokpit: PFD | ND, pod spodem silniki. Odrzutowce i ATR: dwa kwadratowe ekrany jak w kabinie (np. E/WD i SD),
 /// gdy zmieszczą się co najmniej w 200 px; inaczej pasek silników na całą szerokość.
+component SdTab inherits Rectangle {
+    in property <int> page;
+    in property <string> label;
+    horizontal-stretch: 1;
+    border-radius: Theme.r-small;
+    background: App.instr.sd-page == root.page ? Theme.accent-soft : sdt.has-hover ? Theme.hover : Theme.raised;
+    border-width: 1px;
+    border-color: App.instr.sd-page == root.page ? Theme.accent.with-alpha(0.6) : Theme.line;
+    Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.label;
+        font-family: Theme.cond;
+        font-size: 12px * Theme.scale;
+        font-weight: 600;
+        color: App.instr.sd-page == root.page ? Theme.text : Theme.text-dim;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    sdt := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            App.cmd("sd-page", root.page);
+        }
+    }
+}
+
 component CockpitArea inherits Rectangle {
+    property <length> tabs: App.instr.sd-fuel || App.instr.sd-elec || App.instr.sd-hyd || App.instr.sd-door ? 28px * Theme.scale : 0px;
     property <length> gap: 8px;
     property <length> sq: min((self.height - self.gap) * 0.4, (self.width - self.gap) / 2);
     property <bool> square: App.instr.square && self.sq >= 200px;
@@ -158,10 +186,38 @@ component CockpitArea inherits Rectangle {
     if root.square: Screen {
         id: 15;
         x: (parent.width - 2 * root.sq - root.gap) / 2 + root.sq + root.gap;
+        y: parent.height - root.sq + root.tabs;
+        width: root.sq;
+        height: root.sq - root.tabs;
+        source: App.instr-sd;
+    }
+    // Strony systemów nad ekranem: tylko te, których dane podaje samolot
+    if root.square && (App.instr.sd-fuel || App.instr.sd-elec || App.instr.sd-hyd || App.instr.sd-door): HorizontalLayout {
+        x: (parent.width - 2 * root.sq - root.gap) / 2 + root.sq + root.gap;
         y: parent.height - root.sq;
         width: root.sq;
-        height: root.sq;
-        source: App.instr-sd;
+        height: root.tabs - 4px;
+        spacing: 4px;
+        SdTab {
+            page: 0;
+            label: "STATUS";
+        }
+        if App.instr.sd-fuel: SdTab {
+            page: 1;
+            label: "FUEL";
+        }
+        if App.instr.sd-elec: SdTab {
+            page: 2;
+            label: "ELEC";
+        }
+        if App.instr.sd-hyd: SdTab {
+            page: 3;
+            label: "HYD";
+        }
+        if App.instr.sd-door: SdTab {
+            page: 4;
+            label: "DOOR";
+        }
     }
 }
 

@@ -358,7 +358,15 @@ class MainActivity : ComponentActivity() {
                                     // Checklisty dla samolotu z symulatora (tytuł z MSFS/X-Plane)
                                     val title = liveState?.aircraft?.title
                                     LaunchedEffect(title) { vm.loadChecklistsForAircraft(title) }
-                                    com.freemetar.app.ui.screens.ChecklistsScreen(
+                                    val shared = vm.link.checklists.collectAsStateWithLifecycle().value
+                                    // Komputer ma checklistę tego samolotu – ta sama lista i odhaczenia co na komputerze
+                                    if (shared != null && shared.lists.isNotEmpty()) com.freemetar.app.ui.screens.LinkChecklistsScreen(
+                                        shared,
+                                        onBack = { nav.popBackStack() },
+                                        onToggle = { l, i, done -> vm.link.checklistToggle(l, i, done) },
+                                        onSelect = { vm.link.checklistSelect(it) },
+                                        onReset = { vm.link.checklistReset() },
+                                    ) else com.freemetar.app.ui.screens.ChecklistsScreen(
                                         aircraftChecklists = vm.currentChecklists.collectAsState().value,
                                         onBack = { nav.popBackStack() },
                                         available = vm.checklistAircraft,

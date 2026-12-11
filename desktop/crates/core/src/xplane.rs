@@ -17,7 +17,7 @@ use crate::axes::AxisController;
 use crate::commands::Validated;
 use crate::lang::tr;
 use crate::navdata::NavDataProvider;
-use crate::proto::FlightState;
+use crate::proto::{FlightState, SysItem, SystemsData};
 use crate::source::{tick_ms, unix_ms, CommandResult, FlightSource};
 use crate::touchdown::{Sample, TouchdownLatch};
 
@@ -101,6 +101,16 @@ const D: &[(&str, &str)] = &[
     ("engines", "sim/aircraft/engine/acf_num_engines"),
     ("trq_max", "sim/aircraft/controls/acf_trq_max_eng"),
     ("en_type", "sim/aircraft/prop/acf_en_type[0]"),
+    ("hyd1", "sim/cockpit2/hydraulics/indicators/hydraulic_pressure_1"),
+    ("hyd2", "sim/cockpit2/hydraulics/indicators/hydraulic_pressure_2"),
+    ("bat_v", "sim/cockpit2/electrical/battery_voltage_indicated_volts[0]"),
+    ("bus_v", "sim/cockpit2/electrical/bus_volts[0]"),
+    ("gen_a0", "sim/cockpit2/electrical/generator_amps[0]"),
+    ("gen_a1", "sim/cockpit2/electrical/generator_amps[1]"),
+    ("door0", "sim/flightmodel2/misc/door_open_ratio[0]"),
+    ("door1", "sim/flightmodel2/misc/door_open_ratio[1]"),
+    ("door2", "sim/flightmodel2/misc/door_open_ratio[2]"),
+    ("door3", "sim/flightmodel2/misc/door_open_ratio[3]"),
     ("wind_dir", "sim/weather/wind_direction_degt"),
     // mimo nazwy: m/s
     ("wind_spd", "sim/weather/wind_speed_kt"),
@@ -127,6 +137,134 @@ const YOKE_YAW: &str = "sim/joystick/yoke_heading_ratio";
 const LEFT_BRAKE: &str = "sim/cockpit2/controls/left_brake_ratio";
 const RIGHT_BRAKE: &str = "sim/cockpit2/controls/right_brake_ratio";
 const THROTTLE_ALL: &str = "sim/cockpit2/engine/actuators/throttle_ratio_all";
+
+/// Samolot z własną logiką autopilota (Zibo, ToLiss): skąd czytać stan i jakie komendy wysyłać zamiast
+/// standardowych. Działa dopiero, gdy X-Plane przyśle jego zmienne (`reads[0]`).
+struct XAddon {
+    matches: &'static [&'static str],
+    /// (pole stanu, zmienna). Kilka zmiennych tego samego pola łączy się przez „lub”.
+    reads: &'static [(&'static str, &'static str)],
+    /// (komenda protokołu, komendy X-Plane).
+    commands: &'static [(&'static str, &'static [&'static str])],
+    /// (komenda z wartością, zmienna do zapisu).
+    setters: &'static [(&'static str, &'static str)],
+}
+
+/// Miejsca na zmienne profilu za stałą listą subskrypcji.
+const EXTRA: usize = 24;
+
+const X_ADDONS: &[XAddon] = &[
+    // Zibo, LevelUp i 737-800 z X-Plane 12
+    XAddon {
+        matches: &["737", "B738", "ZIBO", "LEVELUP"],
+        reads: &[
+            ("alt_ft", "laminar/B738/autopilot/mcp_alt_dial"),
+            ("hdg_deg", "laminar/B738/autopilot/mcp_hdg_dial"),
+            ("spd_kt", "laminar/B738/autopilot/mcp_speed_dial_kts"),
+            ("master", "laminar/B738/autopilot/cmd_a_status"),
+            ("master", "laminar/B738/autopilot/cmd_b_status"),
+            ("athr", "laminar/B738/autopilot/autothrottle_status"),
+            ("hdg", "laminar/B738/autopilot/hdg_sel_status"),
+            ("nav", "laminar/B738/autopilot/lnav_status"),
+            ("loc", "laminar/B738/autopilot/vorloc_status"),
+            ("apr", "laminar/B738/autopilot/app_status"),
+            ("alt", "laminar/B738/autopilot/alt_hld_status"),
+            ("vs", "laminar/B738/autopilot/vs_status"),
+            ("flc", "laminar/B738/autopilot/lvl_chg_status"),
+        ],
+        commands: &[
+            ("AP_MASTER", &["laminar/B738/autopilot/cmd_a_press"]),
+            ("AUTOPILOT_OFF", &["laminar/B738/autopilot/capt_disco_press"]),
+            ("TOGGLE_FLIGHT_DIRECTOR", &["laminar/B738/autopilot/flight_director_toggle"]),
+            ("AUTO_THROTTLE_ARM", &["laminar/B738/autopilot/autothrottle_arm_toggle"]),
+            ("AP_HDG_HOLD", &["laminar/B738/autopilot/hdg_sel_press"]),
+            ("AP_NAV1_HOLD", &["laminar/B738/autopilot/lnav_press"]),
+            ("AP_LOC_HOLD", &["laminar/B738/autopilot/vorloc_press"]),
+            ("AP_APR_HOLD", &["laminar/B738/autopilot/app_press"]),
+            ("AP_ALT_HOLD", &["laminar/B738/autopilot/alt_hld_press"]),
+            ("AP_VS_HOLD", &["laminar/B738/autopilot/vs_press"]),
+            ("FLIGHT_LEVEL_CHANGE", &["laminar/B738/autopilot/lvl_chg_press"]),
+            ("AP_N1_HOLD", &["laminar/B738/autopilot/n1_press"]),
+            ("AP_PANEL_SPEED_HOLD", &["laminar/B738/autopilot/speed_press"]),
+            ("AP_PANEL_MACH_HOLD", &["laminar/B738/autopilot/change_over_press"]),
+            ("HEADING_BUG_INC", &["laminar/B738/autopilot/heading_up"]),
+            ("HEADING_BUG_DEC", &["laminar/B738/autopilot/heading_dn"]),
+            ("AP_ALT_VAR_INC", &["laminar/B738/autopilot/altitude_up"]),
+            ("AP_ALT_VAR_DEC", &["laminar/B738/autopilot/altitude_dn"]),
+        ],
+        setters: &[
+            ("HEADING_BUG_SET", "laminar/B738/autopilot/mcp_hdg_dial"),
+            ("AP_ALT_VAR_SET_ENGLISH", "laminar/B738/autopilot/mcp_alt_dial"),
+            ("AP_SPD_VAR_SET", "laminar/B738/autopilot/mcp_speed_dial_kts"),
+        ],
+    },
+    // ToLiss A319/A320/A321/A330-900/A340-600 (nastawy w zwykłych zmiennych X-Plane)
+    XAddon {
+        matches: &["TOLISS", "A319", "A320", "A321", "A339", "A330-900", "A340-600", "A346"],
+        reads: &[
+            ("master", "AirbusFBW/AP1Engage"),
+            ("master", "AirbusFBW/AP2Engage"),
+            ("athr", "AirbusFBW/ATHRmode"),
+            ("fd", "AirbusFBW/FD1Engage"),
+            ("loc", "AirbusFBW/LOCilluminated"),
+            ("apr", "AirbusFBW/APPRilluminated"),
+            ("nav", "AirbusFBW/HDGmanaged"),
+        ],
+        commands: &[
+            ("AP_MASTER", &["toliss_airbus/ap1_push"]),
+            ("AUTOPILOT_OFF", &["toliss_airbus/ap_disc_left_stick"]),
+            ("TOGGLE_FLIGHT_DIRECTOR", &["toliss_airbus/fd1_push", "toliss_airbus/fd2_push"]),
+            ("AUTO_THROTTLE_ARM", &["AirbusFBW/ATHRbutton"]),
+            ("AP_HDG_HOLD", &["AirbusFBW/PullHDGSel"]),
+            ("AP_NAV1_HOLD", &["AirbusFBW/PushHDGSel"]),
+            ("AP_LOC_HOLD", &["AirbusFBW/LOCbutton"]),
+            ("AP_APR_HOLD", &["AirbusFBW/APPRbutton"]),
+            ("AP_ALT_HOLD", &["AirbusFBW/PushVSSel"]),
+            ("AP_VS_HOLD", &["AirbusFBW/PullVSSel"]),
+            ("FLIGHT_LEVEL_CHANGE", &["AirbusFBW/PullAltitude"]),
+            ("AP_PANEL_SPEED_HOLD", &["AirbusFBW/PullSPDSel"]),
+            ("AP_AIRSPEED_HOLD", &["AirbusFBW/PullSPDSel"]),
+        ],
+        setters: &[],
+    },
+];
+
+fn x_addon(title: &str) -> Option<usize> {
+    let t = title.to_uppercase();
+    X_ADDONS.iter().position(|a| a.matches.iter().any(|m| t.contains(m)))
+}
+
+/// Nakłada stan z profilu; `val(i)` – wartość i-tej zmiennej.
+fn x_apply(a: &XAddon, val: impl Fn(usize) -> f32, s: &mut FlightState) {
+    let mut seen: Vec<&str> = Vec::new();
+    for (key, _) in a.reads {
+        if seen.contains(key) {
+            continue;
+        }
+        seen.push(*key);
+        let vals: Vec<f64> = a.reads.iter().enumerate().filter(|(_, (k, _))| k == key).map(|(i, _)| val(i) as f64).filter(|v| v.is_finite()).collect();
+        let Some(first) = vals.first().copied() else { continue };
+        let on = vals.iter().any(|v| *v >= 0.5);
+        let ap = &mut s.autopilot;
+        match *key {
+            "alt_ft" => ap.alt_ft = first.round(),
+            "hdg_deg" => ap.hdg_deg = first.round(),
+            // Poniżej 10 – liczba Macha
+            "spd_kt" if first >= 10.0 => ap.spd_kt = first.round(),
+            "master" => ap.master = on,
+            "fd" => ap.fd = on,
+            "athr" => ap.athr = on,
+            "hdg" => ap.modes.hdg = on,
+            "nav" => ap.modes.nav = on,
+            "loc" => ap.modes.loc = on,
+            "apr" => ap.modes.apr = on,
+            "alt" => ap.modes.alt = on,
+            "vs" => ap.modes.vs = on,
+            "flc" => ap.modes.flc = on,
+            _ => {}
+        }
+    }
+}
 
 /// Komendy protokołu bez wartości → komenda X-Plane.
 fn command_path(name: &str) -> Option<&'static str> {
@@ -298,6 +436,8 @@ struct Inner {
     paths: Vec<String>,
     index: HashMap<&'static str, usize>,
     values: Mutex<Vec<f32>>,
+    /// Profil samolotu (indeks w X_ADDONS).
+    addon: Mutex<Option<usize>>,
     last_data: AtomicI64,
     running: AtomicBool,
     snapshot: Mutex<Option<FlightState>>,
@@ -345,7 +485,8 @@ impl XPlaneSource {
                 target: Mutex::new(resolve(host)),
                 paths,
                 index,
-                values: Mutex::new(vec![0.0; n]),
+                values: Mutex::new([vec![0.0; n], vec![f32::NAN; EXTRA]].concat()),
+                addon: Mutex::new(None),
                 last_data: AtomicI64::new(i64::MIN / 2),
                 running: AtomicBool::new(false),
                 snapshot: Mutex::new(None),
@@ -408,6 +549,33 @@ impl Inner {
                 std::thread::sleep(Duration::from_millis(10));
             }
         }
+        let addon = *self.addon.lock();
+        self.subscribe_addon(addon, on);
+    }
+
+    fn subscribe_addon(&self, addon: Option<usize>, on: bool) {
+        let Some(a) = addon else { return };
+        for (i, (_, p)) in X_ADDONS[a].reads.iter().enumerate() {
+            self.rref(if on { RATE_HZ } else { 0 }, (self.paths.len() + i) as i32, p);
+        }
+    }
+
+    /// Dobiera profil do samolotu; przy zmianie zamawia jego zmienne.
+    fn select_addon(&self, title: &str) {
+        let found = x_addon(title);
+        let old = std::mem::replace(&mut *self.addon.lock(), found);
+        if found == old {
+            return;
+        }
+        self.subscribe_addon(old, false);
+        self.values.lock()[self.paths.len()..].fill(f32::NAN);
+        self.subscribe_addon(found, true);
+    }
+
+    /// Profil, którego zmienne przychodzą z X-Plane.
+    fn active_addon(&self, vals: &[f32]) -> Option<&'static XAddon> {
+        let a = X_ADDONS.get((*self.addon.lock())?)?;
+        vals.get(self.paths.len()).is_some_and(|v| v.is_finite()).then_some(a)
     }
 
     fn write(&self, path: &str, value: f32) {
@@ -563,6 +731,28 @@ impl Inner {
             }
         };
         s.touchdown = touchdown;
+        let item = |name: String, value: f64, unit: &str, on: bool| SysItem { name, value: value.round(), unit: unit.into(), on };
+        let mut sys = SystemsData { doors: Some(Vec::new()), ..Default::default() };
+        if v("hyd1") > 50.0 || v("hyd2") > 50.0 {
+            sys.hyd = vec![item("SYS A".into(), v("hyd1"), "PSI", true), item("SYS B".into(), v("hyd2"), "PSI", true)];
+        }
+        if v("bat_v") > 5.0 || v("bus_v") > 5.0 {
+            sys.elec = vec![item("BAT".into(), v("bat_v"), "V", v("bat_v") > 10.0), item("DC BUS".into(), v("bus_v"), "V", v("bus_v") > 10.0)];
+            for i in 0..count.min(2) {
+                let a = v(&format!("gen_a{i}"));
+                sys.elec.push(item(format!("GEN {}", i + 1), a, "A", a > 1.0));
+            }
+        }
+        for i in 0..4 {
+            let open = v(&format!("door{i}"));
+            if open > 0.02 {
+                sys.doors.get_or_insert_with(Vec::new).push(item(format!("DOOR {}", i + 1), open * 100.0, "%", true));
+            }
+        }
+        s.systems = Some(sys);
+        if let Some(a) = self.active_addon(&vals) {
+            x_apply(a, |i| vals.get(self.paths.len() + i).copied().unwrap_or(f32::NAN), &mut s);
+        }
         s
     }
 }
@@ -606,6 +796,23 @@ impl FlightSource for XPlaneSource {
         let v = cmd.value;
         let x = &self.inner;
         let vals = x.values.lock().clone();
+        if let Some(a) = x.active_addon(&vals) {
+            let mut key = name;
+            if name == "AUTOPILOT_ON" {
+                if x.snapshot.lock().as_ref().is_some_and(|s| s.autopilot.master) {
+                    return CommandResult::success();
+                }
+                key = "AP_MASTER";
+            }
+            if let Some((_, list)) = a.commands.iter().find(|(c, _)| *c == key) {
+                list.iter().for_each(|p| x.command(p));
+                return CommandResult::success();
+            }
+            if let Some((_, p)) = a.setters.iter().find(|(c, _)| *c == key) {
+                x.write(p, v as f32);
+                return CommandResult::success();
+            }
+        }
         if let Some(p) = command_path(name) {
             x.command(p);
             return CommandResult::success();
@@ -686,7 +893,9 @@ impl FlightSource for XPlaneSource {
                     last_sub = tick_ms();
                 }
                 if inner.connected() {
-                    *inner.snapshot.lock() = Some(inner.build());
+                    let state = inner.build();
+                    inner.select_addon(&state.aircraft.title);
+                    *inner.snapshot.lock() = Some(state);
                     let drive = defer.as_ref().is_none_or(|d| !d.is_connected());
                     if drive {
                         let out = axes.peek(now);
@@ -816,6 +1025,25 @@ impl FlightSource for AutoSource {
 mod tests {
     use super::*;
     use crate::commands::validate;
+
+    #[test]
+    fn aircraft_profiles() {
+        for a in X_ADDONS {
+            assert!(a.reads.len() <= EXTRA);
+            for c in a.commands.iter().map(|c| c.0).chain(a.setters.iter().map(|c| c.0)) {
+                assert!(crate::commands::find(c).is_some(), "{c}");
+            }
+        }
+        assert!(x_addon("Cessna Skyhawk").is_none());
+        let a = &X_ADDONS[x_addon("Boeing 737-800X").unwrap()];
+        let mut s = FlightState::default();
+        s.autopilot.spd_kt = 250.0;
+        // wysokość, kurs, prędkość (Mach), CMD A, CMD B
+        let vals = [12_000.0, 270.0, 0.78, 0.0, 1.0];
+        x_apply(a, |i| vals.get(i).copied().unwrap_or(f32::NAN), &mut s);
+        assert_eq!((s.autopilot.alt_ft, s.autopilot.hdg_deg, s.autopilot.spd_kt), (12_000.0, 270.0, 250.0));
+        assert!(s.autopilot.master && !s.autopilot.modes.nav);
+    }
 
     /// Atrapa X-Plane: zapamiętuje subskrypcje, odsyła wartości i zbiera komendy.
     #[test]

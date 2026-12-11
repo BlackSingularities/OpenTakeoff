@@ -50,8 +50,8 @@ msgstr "Landing analysis"
 msgid "Anuluj"
 msgstr "Cancel"
 
-msgid "Archiwum .oab z telefonu albo ślad GPX"
-msgstr ".oab archive from the phone or a GPX track"
+msgid "Archiwum .oab z telefonu, dziennik z Volanty albo SimToolkitPro (CSV, JSON, ZIP) lub ślad GPX"
+msgstr "An .oab archive from the phone, a Volanta or SimToolkitPro logbook (CSV, JSON, ZIP) or a GPX track"
 
 msgid "Archiwum lotów (zaznaczone albo wszystkie) – do telefonu lub kopii zapasowej"
 msgstr "Flight archive (selected or all) – for the phone or a backup"
@@ -722,8 +722,8 @@ msgstr "Flights"
 msgid "Loty zapisują się same po starcie w MSFS albo w telefonie."
 msgstr "Flights are recorded automatically after takeoff in MSFS or on the phone."
 
-msgid "Loty zapisują się same podczas lotu w MSFS. Możesz też zaimportować archiwum .oab z telefonu albo ślad GPX."
-msgstr "Flights are recorded automatically while flying in MSFS. You can also import an .oab archive from the phone or a GPX track."
+msgid "Loty zapisują się same podczas lotu w MSFS. Możesz też zaimportować archiwum .oab z telefonu, dziennik z Volanty albo SimToolkitPro (CSV, JSON, ZIP) lub ślad GPX."
+msgstr "Flights are recorded automatically while flying in MSFS. You can also import an .oab archive from the phone, a Volanta or SimToolkitPro logbook (CSV, JSON, ZIP) or a GPX track."
 
 msgid "Lądowania"
 msgstr "Landings"
@@ -5523,3 +5523,105 @@ msgstr "Reload the forecast"
 
 msgid "Prognoza modelu globalnego i teren z Open-Meteo, każdy punkt z godziny przelotu nad nim. Wznoszenie i zniżanie 500 ft/min, prędkość TAS i poziom z planu. Tylko do symulatora."
 msgstr "Global model forecast and terrain from Open-Meteo, each point at the time you pass over it. Climb and descent at 500 ft/min, TAS and cruise level from the plan. For simulator use only."
+
+msgid "Zaimportowano: {a}, bez daty albo znanego lotniska: {n}"
+msgstr "Imported: {a}, without a date or a known airport: {n}"
+
+msgid "W pliku nie ma lotów"
+msgstr "There are no flights in this file"
+
+msgid "{name}: gotowe"
+msgstr "{name}: complete"
+
+msgid "za szybko o {d} kt"
+msgstr "{d} kt too fast"
+
+msgid "za wolno o {d} kt"
+msgstr "{d} kt too slow"
+
+msgid "opadanie {vs} ft/min"
+msgstr "sink rate {vs} ft/min"
+
+msgid "przechył {b}°"
+msgstr "bank {b}°"
+
+msgid "podwozie schowane"
+msgstr "gear up"
+
+msgid "klapy jeszcze nie do lądowania"
+msgstr "flaps not yet set for landing"
+
+msgid "{height} ft: stabilnie"
+msgstr "{height} ft: stable"
+
+msgid "{height} ft: niestabilnie"
+msgstr "{height} ft: unstable"
+
+msgid "Za szybko na klapach"
+msgstr "Flap speed exceeded"
+
+msgid "położenie {n}: {d} kt ponad dopuszczalną"
+msgstr "position {n}: {d} kt over the limit"
+
+msgid "Ponad 250 kt poniżej 10 000 ft"
+msgstr "Over 250 kt below 10,000 ft"
+
+msgid "do {v} kt"
+msgstr "up to {v} kt"
+
+msgid "Duży przechył"
+msgstr "Steep bank"
+
+msgid "do {v}°"
+msgstr "up to {v}°"
+
+msgid "Szybkie opadanie blisko ziemi"
+msgstr "High sink rate near the ground"
+
+msgid "do {v} ft/min"
+msgstr "up to {v} ft/min"
+
+msgid "Poza trasą planu"
+msgstr "Off the planned route"
+
+msgid "do {d} NM od planu"
+msgstr "up to {d} NM off the plan"
+
+msgid "Przyziemienie: {s}"
+msgstr "Touchdown: {s}"
+
+msgid "Analiza lotu"
+msgstr "Flight analysis"
+
+msgid "Bez przekroczeń prędkości, dużych przechyłów i odchyłek od planu."
+msgstr "No speed exceedances, steep banks or deviations from the plan."
+
+msgid "Lista zmienia się sama według fazy lotu: uruchomienie, kołowanie, po starcie, przelot, zniżanie, podejście, lądowanie, postój"
+msgstr "The list follows the flight phase: engine start, taxi, after takeoff, cruise, descent, approach, landing, parking"
+
+msgid "Zapowiedzi głosowe"
+msgstr "Voice callouts"
+
+msgid "Wysokości i „Retard”"
+msgstr "Altitudes and “Retard”"
+
+msgid "Na podejściu 2500–10 ft i „Retard”, przy starcie „80 knots” i „Positive rate”. Po angielsku, głosem Windows."
+msgstr "On approach 2500–10 ft and “Retard”, on takeoff “80 knots” and “Positive rate”. In English, with the Windows voice."
+
+msgid "Ostrzeżenia"
+msgstr "Warnings"
+
+msgid "Przeciągnięcie i przekroczenie prędkości"
+msgstr "Stall and overspeed"
+
+msgid "Czytanie checklist"
+msgstr "Read checklists aloud"
+
+msgid "Po odhaczeniu pozycji czyta następną"
+msgstr "Reads the next item after you check one off"
+
+msgid "Głośność"
+msgstr "Volume"
+
+msgid "Wypróbuj"
+msgstr "Try it"

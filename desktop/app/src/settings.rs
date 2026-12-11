@@ -59,6 +59,8 @@ pub struct Settings {
     pub welcome_done: bool,
     /// Układ karty Przyrządy: 0 kokpit, 1 zegary, 2 wszystko.
     pub instr_layout: i32,
+    /// Strona ekranu systemów: 0 stan, 1 FUEL, 2 ELEC, 3 HYD, 4 DOOR.
+    pub sd_page: i32,
     /// Zasięg ND (indeks w ND_RANGES) i tryb ROSE.
     pub nd_range: i32,
     pub nd_rose: bool,
@@ -104,6 +106,13 @@ pub struct Settings {
     pub ach_seen: Vec<String>,
     /// Pierwsze policzenie osiągnięć już było (bez powiadomień o tym, co zdobyto wcześniej).
     pub ach_init: bool,
+    /// Zapowiedzi głosowe: wysokości i „Retard”, ostrzeżenia, czytanie checklist; głośność 10–100.
+    pub voice_callouts: bool,
+    pub voice_warnings: bool,
+    pub voice_checklists: bool,
+    pub voice_volume: i32,
+    /// Checklista wybiera się sama według fazy lotu.
+    pub checklist_follow: bool,
 }
 
 /// Położenie okna na ekranie: 0 środek, 1 u góry na środku, 2 u dołu na środku, 3 lewy górny róg,
@@ -277,6 +286,7 @@ impl Default for Settings {
             popout_top: false,
             welcome_done: false,
             instr_layout: 0,
+            sd_page: 0,
             nd_range: 3,
             nd_rose: false,
             nd_layers: 0b111,
@@ -302,6 +312,11 @@ impl Default for Settings {
             update_skip: String::new(),
             ach_seen: Vec::new(),
             ach_init: false,
+            voice_callouts: false,
+            voice_warnings: false,
+            voice_checklists: false,
+            voice_volume: 100,
+            checklist_follow: true,
         }
     }
 }

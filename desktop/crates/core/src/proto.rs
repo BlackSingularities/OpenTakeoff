@@ -16,7 +16,7 @@ pub const MAX_NAVDATA_PER_SECOND: u32 = 10;
 pub const SERVER_NAME: &str = "OpenTakeoff";
 /// Funkcje dodane do protokołu v1 po pierwszym wydaniu. `logbook_sync` – synchronizacja dziennika lotów
 /// przez HTTP na tym samym porcie (docs/link-protocol.md, p. 6).
-pub const FEATURES: &[&str] = &["navdata", "touchdown", "aircraft_category", "logbook_sync"];
+pub const FEATURES: &[&str] = &["navdata", "touchdown", "aircraft_category", "logbook_sync", "checklists"];
 
 pub mod codes {
     pub const BAD_JSON: &str = "bad_json";
@@ -68,6 +68,9 @@ pub struct FlightState {
     pub axes: AxesData,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub avionics: Option<AvionicsData>,
+    /// Strony systemów (ELEC, HYD, DOOR), jeśli samolot podaje ich dane.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub systems: Option<SystemsData>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub touchdown: Option<TouchdownData>,
 }
@@ -241,6 +244,27 @@ pub struct LightsData {
 pub struct FuelData {
     pub total_kg: f64,
     pub tanks: FuelTanks,
+}
+
+/// Dane stron systemów. Puste listy – samolot ich nie podaje.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SystemsData {
+    pub elec: Vec<SysItem>,
+    pub hyd: Vec<SysItem>,
+    /// Otwarte drzwi (pusta lista – wszystkie zamknięte).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub doors: Option<Vec<SysItem>>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SysItem {
+    pub name: String,
+    pub value: f64,
+    /// Jednostka; pusta – pozycja tylko włączona / wyłączona.
+    pub unit: String,
+    pub on: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

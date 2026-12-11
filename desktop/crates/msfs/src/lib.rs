@@ -1,10 +1,12 @@
 //! Połączenie z MSFS 2020/2024 przez SimConnect. Samo łączy się ponownie, gdy symulator zostanie zamknięty
 //! lub uruchomiony później. Dane samolotu przychodzą co klatkę; komendy i osie z telefonu idą jako zdarzenia.
 
+mod addons;
 mod data;
 mod ffi;
 mod look;
 mod navdata;
+mod systems;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -21,15 +23,24 @@ use opentakeoff_core::touchdown::{Sample, TouchdownLatch};
 use opentakeoff_core::trf;
 use parking_lot::Mutex;
 
+use addons::{Act, Addon, Dial, F};
 use data::MsfsData;
 use ffi::Conn;
 use look::MouseLook;
 use navdata::MsfsNavData;
+use systems::Systems;
 
 const DEF_STATE: u32 = 1;
 const DEF_XPDR: u32 = 2;
 const DEF_CAMERA: u32 = 3;
 const REQ_STATE: u32 = 1;
+const REQ_AIRCRAFT: u32 = 2;
+/// Odczyty profilu samolotu: każda zmiana samolotu dostaje nowy numer definicji i żądania.
+const FIRST_ADDON_DEF: u32 = 20_000;
+/// Zapisy pojedynczych zmiennych lokalnych.
+const FIRST_LVAR_DEF: u32 = 30_000;
+/// Najdłuższe obracanie pokrętła do zadanej wartości.
+const DIAL_LIMIT: Duration = Duration::from_secs(20);
 const PAUSE_EVENT: u32 = 9001;
 const FIRST_EVENT: u32 = 10_000;
 const AXIS_RANGE: f64 = 16383.0;
@@ -55,6 +66,27 @@ struct St {
     connected: bool,
     status: String,
     sim_name: String,
+    /// Nazwa samolotu, dla której wybrano profil, i ścieżka aircraft.cfg.
+    title: String,
+    path: String,
+    addon: Option<Active>,
+    addon_seq: u32,
+}
+
+/// Czynny profil samolotu i ostatnie wartości jego zmiennych.
+struct Active {
+    addon: &'static Addon,
+    vars: Vec<&'static str>,
+    values: Vec<f64>,
+    def: u32,
+    logged: bool,
+}
+
+impl Active {
+    fn get(&self, name: &str) -> Option<f64> {
+        let i = self.vars.iter().position(|v| *v == name)?;
+        self.values.get(i).copied()
+    }
 }
 
 struct Look {
@@ -75,6 +107,11 @@ struct Inner {
     fails: AtomicU32,
     running: AtomicBool,
     look: Mutex<Look>,
+    /// Pokrętła w ruchu: pole i zadana wartość.
+    dials: Mutex<Vec<(F, f64)>>,
+    systems: Mutex<Systems>,
+    /// Definicje do zapisu zmiennych lokalnych (od nowa po każdym połączeniu).
+    lvars: Mutex<HashMap<&'static str, u32>>,
     events: HashMap<&'static str, u32>,
     log: LogFn,
 }
@@ -104,6 +141,12 @@ impl MsfsSource {
             events.insert(*a, id);
             id += 1;
         }
+        for e in addons::ADDONS.iter().flat_map(|a| a.events()) {
+            if !events.contains_key(e) {
+                events.insert(e, id);
+                id += 1;
+            }
+        }
         let conn = Arc::new(Mutex::new(None));
         Self {
             inner: Arc::new(Inner {
@@ -119,10 +162,17 @@ impl MsfsSource {
                     connected: false,
                     status: tr("Czekam na MSFS").into(),
                     sim_name: String::new(),
+                    title: String::new(),
+                    path: String::new(),
+                    addon: None,
+                    addon_seq: 0,
                 }),
                 fails: AtomicU32::new(0),
                 running: AtomicBool::new(false),
                 look: Mutex::new(Look { mouse: MouseLook::default(), yaw: 0.0, pitch: 0.0, last_cmd: Instant::now(), last_off_center: Instant::now(), refused: false, pump: false }),
+                dials: Mutex::new(Vec::new()),
+                systems: Mutex::new(Systems::default()),
+                lvars: Mutex::new(HashMap::new()),
                 events,
                 log,
             }),
@@ -174,13 +224,24 @@ impl Inner {
         if hr < 0 {
             return Err(format!("RequestDataOnSimObject 0x{hr:08X}"));
         }
+        for (id, vars) in systems::groups() {
+            for (name, unit) in vars {
+                c.add_data(id, name, Some(unit), ffi::DATATYPE_FLOAT64);
+            }
+            c.request_data(id, id, ffi::PERIOD_SECOND);
+        }
+        *self.systems.lock() = Systems::default();
         if let Err(e) = MsfsNavData::define(&c) {
             (self.log)(trf!("Baza nawigacyjna MSFS niedostępna: {e}"));
         }
         self.fails.store(0, Ordering::SeqCst);
+        self.lvars.lock().clear();
         *self.conn.lock() = Some(c);
         {
             let mut s = self.st.lock();
+            s.title.clear();
+            s.path.clear();
+            s.addon = None;
             s.last = None;
             s.last_at = None;
             s.connected = true;
@@ -196,6 +257,7 @@ impl Inner {
         let mut s = self.st.lock();
         s.last = None;
         s.last_at = None;
+        s.addon = None;
         if s.connected {
             s.connected = false;
             s.status = tr("Czekam na MSFS").into();
@@ -244,7 +306,13 @@ impl Inner {
                 }
             }
             ffi::RECV_SIMOBJECT_DATA if m.data.len() >= 40 => {
-                if m.u32(12) != REQ_STATE || m.data.len() < 40 + data::block_size() {
+                if m.u32(12) != REQ_STATE {
+                    if !self.systems.lock().receive(m.u32(12), &m.data[40..]) {
+                        self.addon_data(m);
+                    }
+                    return;
+                }
+                if m.data.len() < 40 + data::block_size() {
                     return;
                 }
                 let d = MsfsData::parse(&m.data[40..]);
@@ -272,10 +340,262 @@ impl Inner {
                     s.status = trf!("Połączono z {sim}", sim = if s.sim_name.is_empty() { "MSFS".to_string() } else { s.sim_name.clone() });
                 }
                 s.touchdown = s.latch.update(&sample);
+                let title = (s.title != d.title).then(|| d.title.clone());
                 s.last = Some(d);
                 s.last_at = Some(Instant::now());
+                if let Some(t) = title {
+                    s.title = t;
+                    s.path.clear();
+                    drop(s);
+                    *self.systems.lock() = Systems::default();
+                    self.select_addon();
+                    // Nazwa malowania bywa dowolna – pewniejsza jest ścieżka samolotu
+                    if let Some(c) = self.conn.lock().as_ref() {
+                        c.request_state(REQ_AIRCRAFT, "AircraftLoaded");
+                    }
+                }
+            }
+            ffi::RECV_SYSTEM_STATE if m.u32(12) == REQ_AIRCRAFT && m.data.len() > 24 => {
+                let raw = &m.data[24..];
+                let end = raw.iter().position(|b| *b == 0).unwrap_or(raw.len());
+                self.st.lock().path = String::from_utf8_lossy(&raw[..end]).to_string();
+                self.select_addon();
             }
             _ => self.nav.on_message(m),
+        }
+    }
+
+    /// Dobiera profil do samolotu i zamawia jego zmienne.
+    fn select_addon(&self) {
+        let (found, old) = {
+            let s = self.st.lock();
+            let model = s.last.as_ref().map(|d| format!("{} {}", d.atc_model, d.atc_type)).unwrap_or_default();
+            (addons::detect(&format!("{} {} {model}", s.title, s.path)), s.addon.as_ref().map(|a| (a.addon.name, a.def)))
+        };
+        if found.map(|a| a.name) == old.map(|o| o.0) {
+            return;
+        }
+        let def = {
+            let mut s = self.st.lock();
+            s.addon_seq += 1;
+            FIRST_ADDON_DEF + s.addon_seq
+        };
+        let vars = found.map(|a| a.variables()).unwrap_or_default();
+        if let Some(c) = self.conn.lock().as_ref() {
+            if let Some((_, d)) = old {
+                c.request_data(d, d, ffi::PERIOD_NEVER);
+            }
+            for v in &vars {
+                match v.strip_prefix("A:") {
+                    Some(sim) => c.add_data(def, sim, Some("feet"), ffi::DATATYPE_FLOAT64),
+                    None => c.add_data(def, &format!("L:{v}"), Some("number"), ffi::DATATYPE_FLOAT64),
+                };
+            }
+            if !vars.is_empty() {
+                c.request_data(def, def, ffi::PERIOD_VISUAL_FRAME);
+            }
+        }
+        self.dials.lock().clear();
+        self.st.lock().addon = found.map(|addon| Active { addon, vars, values: Vec::new(), def, logged: false });
+    }
+
+    /// Nowe wartości zmiennych profilu.
+    fn addon_data(&self, m: &ffi::Msg) {
+        let mut s = self.st.lock();
+        let Some(a) = s.addon.as_mut() else { return };
+        let body = &m.data[40..];
+        if m.u32(12) != a.def || body.len() != a.vars.len() * 8 {
+            return;
+        }
+        a.values = body.chunks_exact(8).map(|b| f64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]])).collect();
+        if !a.logged && a.addon.apply(|v| a.get(v), &mut FlightState::default()) {
+            a.logged = true;
+            let name = a.addon.name;
+            drop(s);
+            (self.log)(format!("{}: {name}", tr("Samolot")));
+        }
+    }
+
+    /// Profil, którego zmienne odpowiadają (None – samolot działa standardowo).
+    fn active_addon(&self) -> Option<&'static Addon> {
+        let s = self.st.lock();
+        let a = s.addon.as_ref()?;
+        (!a.values.is_empty() && a.addon.apply(|v| a.get(v), &mut FlightState::default())).then_some(a.addon)
+    }
+
+    fn lvar(&self, name: &str) -> f64 {
+        self.st.lock().addon.as_ref().and_then(|a| a.get(name)).unwrap_or(0.0)
+    }
+
+    fn set_lvar(&self, name: &'static str, v: f64) -> Result<(), String> {
+        let def = {
+            let mut defs = self.lvars.lock();
+            match defs.get(name) {
+                Some(d) => *d,
+                None => {
+                    let d = FIRST_LVAR_DEF + defs.len() as u32;
+                    if let Some(c) = self.conn.lock().as_ref() {
+                        c.add_data(d, &format!("L:{name}"), Some("number"), ffi::DATATYPE_FLOAT64);
+                    }
+                    defs.insert(name, d);
+                    d
+                }
+            }
+        };
+        self.set_var(def, v)
+    }
+
+    /// Jedna czynność profilu; `times` – ile ząbków naraz (dla liczników w jednym zapisie).
+    fn act(&self, a: Act, value: i64, data: u32, times: u32) -> Result<(), String> {
+        let pause = |ms| std::thread::sleep(Duration::from_millis(ms));
+        match a {
+            Act::Add(v, k) => self.set_lvar(v, self.lvar(v) + k * times as f64),
+            Act::K(e, d) => {
+                for _ in 0..times {
+                    self.transmit(e, d)?;
+                    pause(30);
+                }
+                Ok(())
+            }
+            Act::KVal(e) => self.transmit(e, data),
+            Act::Set(v, x) => self.set_lvar(v, x),
+            Act::SetVal(v) => self.set_lvar(v, value as f64),
+            Act::Press(v, down, up) => {
+                self.set_lvar(v, down)?;
+                pause(150);
+                self.set_lvar(v, up)
+            }
+            Act::Count(v) => {
+                let now = self.lvar(v);
+                self.set_lvar(v, now + 1.0)?;
+                pause(150);
+                self.set_lvar(v, now + 2.0)
+            }
+            Act::Toggle(v, off, on) => {
+                let now = self.lvar(v);
+                self.set_lvar(v, if (now - on).abs() < 0.5 { off } else { on })
+            }
+            Act::Wait(ms) => {
+                pause(ms);
+                Ok(())
+            }
+        }
+    }
+
+    /// Stan lotu z nałożonym profilem samolotu.
+    fn state(&self) -> Option<FlightState> {
+        let s = self.st.lock();
+        let d = s.last.as_ref()?;
+        let mut state = data::map(d, s.paused, self.axes.is_active());
+        if let Some(a) = s.addon.as_ref().filter(|a| !a.values.is_empty()) {
+            a.addon.apply(|v| a.get(v), &mut state);
+        }
+        state.systems = Some(self.systems.lock().data(state.engines.len()));
+        state.touchdown = s.touchdown.clone().map(|mut t| {
+            t.lat = r(t.lat, 6);
+            t.lon = r(t.lon, 6);
+            t
+        });
+        Some(state)
+    }
+
+    fn setting(&self, f: F) -> Option<f64> {
+        let ap = self.state()?.autopilot;
+        Some(match f {
+            F::Hdg => ap.hdg_deg,
+            F::Alt => ap.alt_ft,
+            F::Vs => ap.vs_fpm,
+            _ => ap.spd_kt,
+        })
+    }
+
+    /// Komenda w samolocie z własnym profilem. None – profil jej nie opisuje (wykonaj standardowo).
+    fn addon_execute(self: &Arc<Self>, cmd: &Validated) -> Option<CommandResult> {
+        let addon = self.active_addon()?;
+        let mut name = cmd.spec.name;
+        if name == "AUTOPILOT_ON" {
+            if self.state().is_some_and(|s| s.autopilot.master) {
+                return Some(CommandResult::success());
+            }
+            name = "AP_MASTER";
+        }
+        if let Some(acts) = addon.acts(name) {
+            // Pojedynczy zapis od ręki (z wynikiem), dłuższe sekwencje w tle
+            if let [one @ (Act::K(..) | Act::KVal(_) | Act::Set(..) | Act::SetVal(_) | Act::Add(..) | Act::Toggle(..))] = acts {
+                return Some(match self.act(*one, cmd.value, cmd.data, 1) {
+                    Ok(()) => CommandResult::success(),
+                    Err(e) => CommandResult::fail(codes::SIM_ERROR, e),
+                });
+            }
+            let (me, value, data) = (self.clone(), cmd.value, cmd.data);
+            let _ = std::thread::Builder::new().name("msfs-act".into()).spawn(move || {
+                for a in acts {
+                    if let Err(e) = me.act(*a, value, data, 1) {
+                        (me.log)(e);
+                        return;
+                    }
+                }
+            });
+            return Some(CommandResult::success());
+        }
+        let (f, step) = addons::dial_command(name)?;
+        let dial = addon.dial(f)?;
+        if step != 0 {
+            let a = if step > 0 { dial.inc } else { dial.dec };
+            return Some(match self.act(a, 0, 0, 1) {
+                Ok(()) => CommandResult::success(),
+                Err(e) => CommandResult::fail(codes::SIM_ERROR, e),
+            });
+        }
+        self.turn(dial, cmd.value as f64);
+        Some(CommandResult::success())
+    }
+
+    /// Obraca pokrętło do zadanej wartości (w tle). Nowa wartość w trakcie tylko zmienia cel.
+    fn turn(self: &Arc<Self>, dial: &'static Dial, target: f64) {
+        {
+            let mut g = self.dials.lock();
+            if let Some(x) = g.iter_mut().find(|x| x.0 == dial.f) {
+                x.1 = target;
+                return;
+            }
+            g.push((dial.f, target));
+        }
+        let me = self.clone();
+        let spawned = std::thread::Builder::new().name("msfs-dial".into()).spawn(move || {
+            let began = Instant::now();
+            let mut still = 0;
+            let mut last = f64::NAN;
+            for a in dial.prep {
+                let _ = me.act(*a, 0, 0, 1);
+            }
+            if !dial.prep.is_empty() {
+                std::thread::sleep(Duration::from_millis(150));
+            }
+            while began.elapsed() < DIAL_LIMIT {
+                let Some(target) = me.dials.lock().iter().find(|x| x.0 == dial.f).map(|x| x.1) else { return };
+                let Some(now) = me.setting(dial.f) else { break };
+                let d = addons::diff(dial.f, target, now);
+                let clicks = (d.abs() / dial.unit).round() as u32;
+                if clicks == 0 {
+                    break;
+                }
+                // Okienko nie reaguje (np. brak zasilania) – nie kręcimy w nieskończoność
+                still = if now == last { still + 1 } else { 0 };
+                last = now;
+                if still >= 4 {
+                    break;
+                }
+                let a = if d > 0.0 { dial.inc } else { dial.dec };
+                if me.act(a, 0, 0, clicks.min(dial.burst)).is_err() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(120));
+            }
+            me.dials.lock().retain(|x| x.0 != dial.f);
+        });
+        if spawned.is_err() {
+            self.dials.lock().retain(|x| x.0 != dial.f);
         }
     }
 
@@ -521,22 +841,17 @@ impl FlightSource for MsfsSource {
     }
 
     fn snapshot(&self) -> Option<FlightState> {
-        let (d, paused, td) = {
-            let s = self.inner.st.lock();
-            (s.last.clone()?, s.paused, s.touchdown.clone())
-        };
-        let mut state = data::map(&d, paused, self.inner.axes.is_active());
-        state.touchdown = td.map(|mut t| {
-            t.lat = r(t.lat, 6);
-            t.lon = r(t.lon, 6);
-            t
-        });
-        Some(state)
+        self.inner.state()
     }
 
     fn execute(&self, cmd: &Validated) -> CommandResult {
         if self.inner.conn.lock().is_none() {
             return CommandResult::fail(codes::SIM_UNAVAILABLE, tr("Brak połączenia z MSFS"));
+        }
+        if cmd.spec.target == Target::Event {
+            if let Some(r) = self.inner.addon_execute(cmd) {
+                return r;
+            }
         }
         let res = match cmd.spec.target {
             Target::CameraPitch => return self.inner.look(true, cmd.value),

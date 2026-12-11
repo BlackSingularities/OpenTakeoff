@@ -214,18 +214,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .onFailure { _flightMessage.value = loc("main_view_model.file_not_saved", it.message) }
     }
 
-    /** Import archiwum .oab lub starego flights.json; loty o tym samym id nie są dublowane. */
+    /**
+     * Import archiwum .oab, starego flights.json albo dziennika z innego programu (Volanta, SimToolkitPro:
+     * CSV, JSON, GPX, ZIP); loty o tym samym id nie są dublowane.
+     */
     fun importFlightArchive(ctx: android.content.Context, uri: Uri) = viewModelScope.launch {
         runCatching {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                com.freemetar.app.data.link.FlightArchive.decode(ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() })
+                val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                runCatching { com.freemetar.app.data.link.FlightArchive.decode(bytes).also { require(it.isNotEmpty()) } to 0 }.getOrElse {
+                    com.freemetar.app.data.LogbookImporter(
+                        find = { code -> db.airport(code)?.let { a -> com.freemetar.app.data.LogbookImporter.Place(a.ident, a.lat, a.lon) } },
+                        near = { lat, lon -> db.nearby(lat, lon, radiusNm = 10.0, limit = 1).firstOrNull()?.first?.ident },
+                    ).decode(bytes).let { it.flights to it.unusable }
+                }
             }
-        }.onSuccess { incoming ->
+        }.onSuccess { (incoming, unusable) ->
             val before = _flightLogs.value.size
             _flightLogs.value = com.freemetar.app.data.link.FlightArchive.merge(_flightLogs.value, incoming)
             flightLogStore.save(_flightLogs.value)
             val added = _flightLogs.value.size - before
-            _flightMessage.value = loc("main_view_model.imported_already_saved_skipped", flightCount(added), incoming.size - added, added)
+            _flightMessage.value = loc("main_view_model.imported_already_saved_skipped", flightCount(added), incoming.size - added, added) +
+                if (unusable > 0) " " + loc("main_view_model.import_unusable", unusable) else ""
         }.onFailure { _flightMessage.value = loc("main_view_model.this_isn_t_an_opentakeoff_flight") }
     }
 

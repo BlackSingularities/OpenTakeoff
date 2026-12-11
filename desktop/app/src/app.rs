@@ -49,6 +49,8 @@ pub struct State {
     pub selected: HashSet<String>,
     pub anchor: Option<String>,
     pub detail: Option<Arc<FlightLog>>,
+    /// Analiza otwartego lotu (zaznaczenia na mapie).
+    pub review: opentakeoff_core::logbook::review::Review,
     pub replay: f64,
     pub playing: bool,
     /// Mnożnik prędkości odtwarzania lotu.
@@ -194,7 +196,14 @@ pub fn refresh_status() {
     let mut msgs = Vec::new();
     for e in host.take_events() {
         match e {
-            HostEvent::FlightSaved(_, route) => msgs.push(trf!("Lot {route} zapisany w dzienniku")),
+            HostEvent::FlightSaved(id, route) => {
+                // Plan, z którym leciał lot, zostaje przy locie – analiza pokaże odchyłki także po zmianie planu
+                let plan = host.logbook.get(&id).map(|f| crate::simbrief::plan_for(f.from.as_deref(), f.to.as_deref())).unwrap_or_default();
+                if !plan.is_empty() {
+                    host.logbook.update_meta(&id, |m| m.plan = plan);
+                }
+                msgs.push(trf!("Lot {route} zapisany w dzienniku"))
+            }
             HostEvent::FlightDiscarded => msgs.push(tr("Zapis zakończony – loty krótsze niż 2 min nie trafiają do dziennika").to_string()),
             HostEvent::RemoteSynced(r, s, _) if r + s > 0 => msgs.push(trf!("Dziennik zsynchronizowany z komputerem z symulatorem: odebrano {r}, wysłano {s}", r = fmt::flights(r), s = fmt::flights(s))),
             HostEvent::RemoteSynced(..) => {}
@@ -391,11 +400,12 @@ fn shots_kml(f: &FlightLog) -> String {
 }
 
 pub fn import() {
-    let Some(paths) = rfd::FileDialog::new().add_filter("OpenTakeoff / GPX", &["oab", "json", "gpx"]).pick_files() else { return };
+    let Some(paths) = rfd::FileDialog::new().add_filter("OpenTakeoff / Volanta / SimToolkitPro / GPX", &["oab", "json", "csv", "zip", "gpx"]).pick_files() else { return };
     let st = state();
     let store = st.borrow().host.logbook.clone();
     let mut total = opentakeoff_core::logbook::ImportResult::default();
     let mut errors = Vec::new();
+    let mut unusable = 0;
     for p in paths {
         let Ok(bytes) = std::fs::read(&p) else { continue };
         let is_gpx = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("gpx"));
@@ -407,8 +417,17 @@ pub fn import() {
                 }
                 vec![f]
             })
-        } else {
+        } else if bytes.starts_with(&[0x1f, 0x8b]) || (bytes.starts_with(b"{") && String::from_utf8_lossy(&bytes).contains("\"OpenTakeoff\"")) {
             opentakeoff_core::logbook::archive::decode(&bytes)
+        } else {
+            // Dziennik z innego programu (Volanta, SimToolkitPro…)
+            let db = airports::db();
+            let find = |s: &str| db.as_ref()?.get(s).map(|a| (a.ident.clone(), a.lat, a.lon));
+            let near = |lat: f64, lon: f64| db.as_ref()?.nearest(lat, lon).map(|a| a.ident.clone());
+            opentakeoff_core::logbook::foreign::decode(&bytes, &opentakeoff_core::logbook::foreign::Airports { find: &find, near: &near }).map(|d| {
+                unusable += d.unusable;
+                d.flights
+            })
         };
         match flights {
             Ok(f) => {
@@ -422,7 +441,9 @@ pub fn import() {
     if !errors.is_empty() {
         log::warn(&errors.join("; "));
     }
-    toast(if errors.is_empty() {
+    toast(if errors.is_empty() && unusable > 0 {
+        trf!("Zaimportowano: {a}, bez daty albo znanego lotniska: {n}", a = fmt::flights(total.added), n = unusable)
+    } else if errors.is_empty() {
         trf!("Zaimportowano: {a}, pominięte (już są w dzienniku): {s}", a = fmt::flights(total.added), s = total.skipped)
     } else {
         trf!("Zaimportowano {a}; nie udało się odczytać {e} plików", a = fmt::flights(total.added), e = errors.len())

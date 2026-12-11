@@ -510,7 +510,7 @@ pub(crate) fn cmd(ui: &AppWindow, id: &str, arg: &str) {
         }
         "feedback" => feedback::open_form(),
         _ => {
-            if !instruments::cmd(id, arg) && !flightplan::cmd(id, arg) && !checklists::cmd(id, arg) && !popout::cmd(id, arg) && !navmap::cmd(id, arg) && !overlays::cmd(id, arg) && !shots::cmd(id, arg) {
+            if !instruments::cmd(id, arg) && !flightplan::cmd(id, arg) && !checklists::cmd(id, arg) && !popout::cmd(id, arg) && !callouts::cmd(id, arg) && !navmap::cmd(id, arg) && !overlays::cmd(id, arg) && !shots::cmd(id, arg) {
                 log::warn(&format!("Nieznane polecenie: {id} {arg}"));
             }
         }

@@ -67,6 +67,8 @@ fn point(s: &FlightState, now: i64) -> TrackPoint {
         agl_ft: Some(agl as i32),
         g_load: s.avionics.as_ref().map(|a| a.g_force as f32),
         on_ground: Some(s.aircraft.on_ground),
+        flaps: Some(s.controls.flaps_index),
+        gear: Some(s.controls.gear_down),
     }
 }
 

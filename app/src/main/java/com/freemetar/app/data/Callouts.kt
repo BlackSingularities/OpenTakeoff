@@ -5,6 +5,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.freemetar.app.data.link.FlightState
 import com.freemetar.app.domain.PositiveRateDetector
+import com.freemetar.app.domain.RetardDetector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.*
@@ -34,7 +35,6 @@ class Callouts(private val context: Context) {
     val isEnabled: StateFlow<Boolean> = _isEnabled
 
     // Ostatni stan - do detekcji zmian
-    private var lastAltAgl: Double? = null
     private var lastIas: Double? = null
     private var lastApMaster: Boolean? = null
     private var lastAthr: Boolean? = null
@@ -51,6 +51,7 @@ class Callouts(private val context: Context) {
         "Autopilot", "Autothrottle"
     )
     private val positiveRate = PositiveRateDetector()
+    private val retard = RetardDetector()
     private var speechRate = 1.0f
 
     /** Silnik mowy startuje dopiero po włączeniu zapowiedzi — wyłączone nie kosztują nic. */
@@ -90,6 +91,9 @@ class Callouts(private val context: Context) {
         if (agl != null && vs != null && vs < -100 && onGround == false) {
             checkAltitudeCallout(agl)
         }
+        if (retard.update(onGround, agl)) {
+            call("Retard")
+        }
 
         // Takeoff callouts
         if (onGround == true && ias != null) {
@@ -108,7 +112,6 @@ class Callouts(private val context: Context) {
         }
 
         // Zapisz ostatni stan
-        lastAltAgl = agl
         lastIas = ias
         lastApMaster = apMaster
         lastAthr = athr
@@ -127,7 +130,6 @@ class Callouts(private val context: Context) {
             agl in 25.0..35.0 -> "30"
             agl in 15.0..25.0 -> "20"
             agl in 5.0..15.0 -> "10"
-            agl in 0.0..5.0 && lastAltAgl != null && lastAltAgl!! > 10.0 -> "Retard"
             else -> null
         }
 

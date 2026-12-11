@@ -279,6 +279,15 @@ export component Ribbon inherits Rectangle {
                 }
             }
             BigButton {
+                icon: Icons.route;
+                label: @tr("Faza lotu");
+                active: App.cl-follow;
+                tip: @tr("Lista zmienia się sama według fazy lotu: uruchomienie, kołowanie, po starcie, przelot, zniżanie, podejście, lądowanie, postój");
+                clicked => {
+                    App.cmd("cl-follow", App.cl-follow ? "0" : "1");
+                }
+            }
+            BigButton {
                 icon: Icons.rotate-ccw;
                 label: @tr("Od nowa");
                 enabled: App.cl-set-id != "";
@@ -798,7 +807,7 @@ export component Ribbon inherits Rectangle {
             BigButton {
                 icon: Icons.import;
                 label: @tr("Importuj");
-                tip: @tr("Archiwum .oab z telefonu albo ślad GPX");
+                tip: @tr("Archiwum .oab z telefonu, dziennik z Volanty albo SimToolkitPro (CSV, JSON, ZIP) lub ślad GPX");
                 clicked => {
                     App.cmd("import", "");
                 }

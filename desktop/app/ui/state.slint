@@ -195,6 +195,15 @@ export struct MarkerV {
     pos: float,
 }
 
+/// Pozycja analizy lotu: tone 0 dobrze, 1 uwaga, 2 źle.
+export struct ReviewV {
+    time: string,
+    label: string,
+    note: string,
+    tone: int,
+    pos: float,
+}
+
 export struct LabelV {
     x: float,
     y: float,
@@ -389,6 +398,12 @@ export struct InstrV {
     title: string,
     // Odrzutowce i ATR (do dwóch silników): dwa kwadratowe ekrany silników i systemów w układzie Kokpit
     square: bool,
+    // Strony ekranu systemów, które samolot podaje
+    sd-page: int,
+    sd-fuel: bool,
+    sd-elec: bool,
+    sd-hyd: bool,
+    sd-door: bool,
 }
 
 export struct RowV {
@@ -869,6 +884,11 @@ export global App {
     in property <bool> update-dialog;
     in property <string> update-version;
     in property <bool> update-auto: true;
+    // Zapowiedzi głosowe
+    in property <bool> voice-callouts;
+    in property <bool> voice-warnings;
+    in property <bool> voice-checklists;
+    in property <int> voice-volume: 100;
 
     // Na żywo
     in property <LiveV> live;
@@ -925,6 +945,9 @@ export global App {
     in-out property <length> detail-scroll;
     in property <int> analysis-index: -1;
     in property <[MarkerV]> detail-markers;
+    in property <[ReviewV]> review-gates;
+    in property <[ReviewV]> review-events;
+    in property <bool> review-clean;
     in property <[ShotV]> detail-shots;
     in property <ChartV> chart;
     in property <image> map-flight;
@@ -1091,6 +1114,7 @@ export global App {
     in property <string> cl-set-id;
     in property <string> cl-set-name;
     in property <bool> cl-auto: true;
+    in property <bool> cl-follow: true;
     in property <string> cl-status;
     in property <string> cl-source;
     in property <string> cl-errors;

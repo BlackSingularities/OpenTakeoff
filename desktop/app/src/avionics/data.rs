@@ -182,6 +182,8 @@ pub struct FlightData {
     pub trim_pct: f32,
     pub parking_brake: Option<bool>,
     pub spoilers_armed: bool,
+    /// Dane stron systemów (ELEC, HYD, DOOR).
+    pub systems: Option<opentakeoff_core::proto::SystemsData>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -285,6 +287,7 @@ impl Default for FlightData {
             spoilers_armed: false,
             piston: false,
             trim_pct: NAN,
+            systems: None,
         }
     }
 }
@@ -538,6 +541,7 @@ impl FlightData {
         }
         d.parking_brake = Some(s.controls.parking_brake);
         d.spoilers_armed = s.controls.spoilers_armed;
+        d.systems = s.systems.clone();
         d.piston = s.aircraft.engine_type == "piston" || s.engines.iter().all(|e| e.n1_pct < 0.5);
         d.trim_pct = s.controls.elevator_trim_pct as f32;
         d
@@ -609,13 +613,13 @@ impl DisplayStyle {
         }
         static RE: OnceLock<Re> = OnceLock::new();
         let re = RE.get_or_init(|| Re {
-            airbus: Regex::new(r"(?i)\b(airbus|a3[0-9]{2}|a2[0-9]{2}|a220|fenix|fbw|flybywire)").unwrap(),
-            heavy: Regex::new(r"(?i)\b(b?78[789]|b?77[0-9w]|b?74[0-9]|dreamliner)").unwrap(),
-            boeing: Regex::new(r"(?i)\b(boeing|b?7[0-9]7|pmdg|md-?11|md-?8[0-9])").unwrap(),
-            atr: Regex::new(r"(?i)\b(atr\s?-?\s?[47]2)").unwrap(),
-            primus: Regex::new(r"(?i)\b(e-?1[79]0|e-?1[79]5|erj|embraer|crj|q400|dash ?8|dhc-?8)").unwrap(),
-            glider: Regex::new(r"(?i)\b(glider|szybowiec|ask ?2[1-3]|ls ?[468]|discus|dg-?[0-9]{3}|arcus|duo|ventus|nimbus|swift s1|astir|jantar|pirat|bocian|junior|grob 10[23])").unwrap(),
-            classic: Regex::new(r"(?i)\b(classic|steam|analog|c152|cessna 152|cub|j-?3|super cub|citabria|decathlon|extra ?330|cap ?10|zlin|savage|husky|aviat|pitts|dr1|stearman|spitfire|p-?51|vl3|icon a5|wilga|an-?2)").unwrap(),
+            airbus: Regex::new(r"(?i)\b(airbus|a3[0-9]{2}|a2[0-9]{2}|a220|a[23][0-9]n|a3[0-9]x|fenix|fnx|fbw|flybywire|headwind|fslabs|toliss|synaptic|bcs[13]|beluga)").unwrap(),
+            heavy: Regex::new(r"(?i)\b(b?78[789]|b?77[0-9w]|b?74[0-9]|b?76[0-9]|b?75[0-9]|dreamliner|queen of the skies)").unwrap(),
+            boeing: Regex::new(r"(?i)\b(boeing|b?7[0-9]7|b73[0-9]|b3[789]m|pmdg|ifly|zibo|md-?11|md-?[89][0-9]|maddog|dc-?(9|10)|tfdi)").unwrap(),
+            atr: Regex::new(r"(?i)\b(atr\s?-?\s?[47]2|at7[0-9]|at4[0-9]|q400|dash ?8|dhc-?8|dh8[a-d]|saab ?340|sf-?34|jetstream ?[34]1|fokker ?50|an-?24|an-?26|atp\b|l-?410|let ?410|twin otter|dhc-?6|shorts? ?3[36]0|beech ?1900|b1900)").unwrap(),
+            primus: Regex::new(r"(?i)\b(e-?1[79]0|e-?1[79]5|e-?jets?|erj|emb-?1|embraer|crj|bae ?-?146|146-[123]00|avro ?rj|rj-?(70|85|100)|fokker|f-?(28|70|100)\b|citation|cj[1-4]\b|longitude|latitude|phenom|praetor|legacy|challenger|gulfstream|falcon|learjet|global ?[5-8])").unwrap(),
+            glider: Regex::new(r"(?i)\b(glider|szybowiec|ask ?2[1-3]|as ?33|ls ?[1468]|discus|dg-?[0-9]{3}|arcus|duo|ventus|nimbus|swift s1|astir|jantar|pirat|bocian|puchacz|junior|grob 10[23]|taurus|jonker|js-?[13]\b)").unwrap(),
+            classic: Regex::new(r"(?i)\b(classic|steam|analog|c150|cessna 150|c152|cessna 152|c140|c170|c180|c185|cub|j-?3|super cub|citabria|decathlon|extra ?330|cap ?10|zlin|savage|husky|aviat|pitts|dr1|dr400|robin|stearman|spitfire|p-?51|vl3|icon a5|wilga|an-?2\b|arrow|warrior|cherokee|tomahawk|bonanza v35|bulldog|chipmunk|tiger moth|dc-?3|c-?47|comanche|stinson|beaver|dhc-?2)").unwrap(),
         });
         let a = &s.aircraft;
         let text = format!("{} {} {}", a.title, a.atc_model, a.atc_type);

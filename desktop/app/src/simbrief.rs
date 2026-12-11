@@ -504,6 +504,17 @@ pub fn route() -> Vec<(f64, f64, i32, String)> {
     PLAN.with(|x| x.borrow().as_ref().map(|p| p.fixes.iter().map(|f| (f.lat, f.lon, f.alt_ft, f.ident.clone())).collect()).unwrap_or_default())
 }
 
+/// Punkty planu, jeśli bieżący plan jest na tej trasie (pusta lista w przeciwnym razie).
+pub fn plan_for(from: Option<&str>, to: Option<&str>) -> Vec<(f64, f64)> {
+    PLAN.with(|x| {
+        let b = x.borrow();
+        match b.as_ref() {
+            Some(p) if from == Some(p.origin.as_str()) && to == Some(p.dest.as_str()) => p.fixes.iter().map(|f| (f.lat, f.lon)).collect(),
+            _ => Vec::new(),
+        }
+    })
+}
+
 /// Trasa „EPWA → EPGD” albo pusty tekst.
 pub fn route_text() -> String {
     PLAN.with(|x| x.borrow().as_ref().map(|p| format!("{} → {}", p.origin, p.dest)).unwrap_or_default())

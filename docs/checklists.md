@@ -8,6 +8,11 @@ ręcznie nie wraca, dopóki nie zaczniesz listy od nowa.
 > Checklisty służą tylko do symulacji. Linie lotnicze i szkoły mają własne wersje. W prawdziwym
 > lataniu obowiązuje zatwierdzona dokumentacja samolotu (FCOM, QRH, POH).
 
+Przy włączonym przycisku **Faza lotu** lista zmienia się sama: po uruchomieniu silników, na kołowaniu,
+po włączeniu świateł stroboskopowych na ziemi, po starcie, w przelocie, na zniżaniu, podejściu, po
+lądowaniu i na postoju. Rozpoznaje ją po angielskiej albo polskiej nazwie („After Start”, „Po starcie”…),
+także w zestawach własnych. Telefon połączony z komputerem pokazuje tę samą listę i odhaczenia.
+
 ## Wbudowane zestawy
 
 | Plik | Samolot | Źródło |

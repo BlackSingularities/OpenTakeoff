@@ -19,9 +19,9 @@ object WeatherApi {
     private const val BASE = "https://aviationweather.gov/api/data"
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    suspend fun metars(ids: Collection<String>, hours: Int = 1): List<Metar> {
+    suspend fun metars(ids: Collection<String>, hours: Int = 1, timeoutMs: Long = 0): List<Metar> {
         if (ids.isEmpty()) return emptyList()
-        val body = Http.get("$BASE/metar?ids=${ids.joinToString(",")}&format=json&hours=$hours")
+        val body = Http.get("$BASE/metar?ids=${ids.joinToString(",")}&format=json&hours=$hours", timeoutMs)
         if (body.isBlank()) return emptyList()
         return json.parseToJsonElement(body).jsonArray.mapNotNull { runCatching { parseMetar(it.jsonObject) }.getOrNull() }
     }
