@@ -1,3 +1,9 @@
+## 3.14.2
+
+- Import dziennika z SimToolkitPro (CSV) na Windows i Androidzie wczytuje loty. Program nie rozpoznawał daty i godziny w tym pliku i odrzucał wszystkie wpisy.
+- Import dzienników rozpoznaje więcej zapisów daty i osobno podaje, ile lotów nie ma czytelnej daty, a ile nieznane lotnisko. Mówi też, gdy baza lotnisk nie jest jeszcze wczytana.
+- Windows: raport o awarii podaje zajętą i wolną pamięć oraz czas działania programu, co pomoże znaleźć przyczynę zamknięć z braku pamięci.
+
 ## 3.14.1
 
 - Windows: pogoda na trasie w karcie Plan lotu znowu pokazuje przekrój. Od wersji 3.13.0 karta była pusta.
