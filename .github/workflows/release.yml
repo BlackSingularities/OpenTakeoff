@@ -135,6 +135,13 @@ jobs:
           name: windows
           path: out/OpenTakeoff-Setup-*.exe
 
+      # Do odczytania adresów z raportów o awarii; nie trafia do wydania
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbole
+          path: desktop/target/release/OpenTakeoff.pdb
+          retention-days: 90
+
   # Wydanie zawsze z kompletem: APK + instalator Windows + sumy kontrolne. Gdy któryś build padnie,
   # wydania nie ma wcale (kanał aktualizacji zostaje na poprzedniej, pełnej wersji).
   publish:
@@ -146,8 +153,13 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
+          name: apk
           path: dist
-          merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: dist
 
       - name: Publikuj release
         env:

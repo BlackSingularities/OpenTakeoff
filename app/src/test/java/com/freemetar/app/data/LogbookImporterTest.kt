@@ -26,7 +26,7 @@ class LogbookImporterTest {
     fun `csv with dates and minutes`() {
         val r = run("Date,Origin ICAO,Destination ICAO,Aircraft,Duration,Distance\n2024-05-03 10:15,EPWA,EPGD,\"A320, Fenix\",55,170\n2024-05-04 10:00,ZZZZ,YYYY,A320,50,100\n")
         assertEquals(1, r.flights.size)
-        assertEquals(1, r.unusable)
+        assertEquals(listOf(0, 1), listOf(r.noDate, r.noAirport))
         val f = r.flights[0]
         assertEquals(listOf("EPWA", "EPGD", "A320, Fenix"), listOf(f.from, f.to, f.aircraft))
         assertEquals(1_714_731_300_000, f.start)
@@ -42,6 +42,33 @@ class LogbookImporterTest {
         assertEquals(55, f.durationMin)
         assertEquals("EPWA", f.from)
         assertTrue(f.distanceNm in 140..170)
+    }
+
+    /** Nagłówek i zapis dat z prawdziwego eksportu SimToolkitPro („My Logbook” → „Export CSV”). */
+    @Test
+    fun `SimToolkitPro csv`() {
+        val r = run(
+            "DepartureICAO,ArrivalICAO,AircraftReg,AirframeICAO,Callsign,FlightNo,Network,DepDate (DD/MM/YY),DepTime (HHMM),ArrDate (DD/MM/YY),ArrTime (HHMM)\n" +
+                "EPWA,EPGD,SP-ABC,A320,LOT1,LO1,,03/05/2024,1015,03/05/2024,1110\n" +
+                "EPGD,EPWA,SP-ABC,A320,LOT2,LO2,VATSIM,03/05/24,2330,04/05/24,0025\n" +
+                "EPGD,EPWA,SP-ABC,A320,LOT3,LO3,,,,,\n",
+        )
+        assertEquals(listOf(2, 1, 0), listOf(r.flights.size, r.noDate, r.noAirport))
+        val (a, b) = r.flights
+        assertEquals(1_714_731_300_000, a.start)
+        assertEquals(listOf("EPWA", "EPGD", "A320"), listOf(a.from, a.to, a.aircraft))
+        assertEquals(55, a.durationMin)
+        assertEquals(1_714_779_000_000, b.start)
+        assertEquals(55, b.durationMin)
+    }
+
+    @Test
+    fun `date formats`() {
+        listOf("2024-05-03T10:15:00Z", "03/05/2024, 10:15", "03/05/2024 1015", "3 May 2024 10:15", "May 3, 2024 10:15 AM", "03-May-24 10:15 UTC", "2024-05-03 10:15:00 UTC").forEach {
+            assertEquals(it, 1_714_731_300_000, LogbookImporter.moment(it)?.at)
+        }
+        assertEquals(null, LogbookImporter.moment("2561"))
+        assertEquals(34_500_000L, LogbookImporter.moment("0935")?.timeOfDay)
     }
 
     @Test

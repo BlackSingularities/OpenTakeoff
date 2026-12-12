@@ -34,18 +34,20 @@ class LogbookImporter(
 ) {
     data class Place(val ident: String, val lat: Double, val lon: Double)
 
-    /** [unusable] — wpisy, których nie dało się użyć (bez daty albo bez znanego lotniska). */
-    data class Result(val flights: List<FlightLog>, val unusable: Int)
+    /** Wpisy, których nie dało się użyć: [noDate] — bez czytelnej daty, [noAirport] — z datą, ale bez znanego lotniska. */
+    data class Result(val flights: List<FlightLog>, val noDate: Int, val noAirport: Int)
 
     class NotALogbook : Exception()
 
     private val flights = LinkedHashMap<String, FlightLog>()
-    private var unusable = 0
+    private var noDate = 0
+    private var noAirport = 0
 
     /** Czyta plik z innego programu; [NotALogbook], gdy nie ma w nim lotów. */
     fun decode(bytes: ByteArray): Result {
         flights.clear()
-        unusable = 0
+        noDate = 0
+        noAirport = 0
         if (bytes.size > 3 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
             ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                 while (true) {
@@ -60,8 +62,8 @@ class LogbookImporter(
         } else {
             runCatching { read(bytes.decodeToString()) }
         }
-        if (flights.isEmpty() && unusable == 0) throw NotALogbook()
-        return Result(flights.values.toList(), unusable)
+        if (flights.isEmpty() && noDate + noAirport == 0) throw NotALogbook()
+        return Result(flights.values.toList(), noDate, noAirport)
     }
 
     private fun read(raw: String) {
@@ -166,14 +168,16 @@ class LogbookImporter(
         when {
             f != null -> add(f)
             // Wiersz bez lotniska i bez daty to nie lot (podsumowanie, pusty wiersz)
-            first(row, FROM) != null || first(row, TO) != null -> unusable++
+            first(row, FROM) == null && first(row, TO) == null -> Unit
+            whenIs(row, START, DATE, null) == null -> noDate++
+            else -> noAirport++
         }
     }
 
     private fun flight(row: Map<String, String>, points: List<TrackPoint>): FlightLog? {
-        val start = whenIs(row, START, null) ?: return null
+        val start = whenIs(row, START, DATE, null) ?: return null
         val dur = duration(row)?.takeIf { it > 0 && it < 2 * DAY_MS }
-        val landed = whenIs(row, END, start)?.let { if (it < start) it + DAY_MS else it }?.takeIf { it > start && it - start < 2 * DAY_MS }
+        val landed = whenIs(row, END, END_DATE, start)?.let { if (it < start) it + DAY_MS else it }?.takeIf { it > start && it - start < 2 * DAY_MS }
         val end = (landed ?: dur?.let { start + it } ?: 0L).coerceAtLeast(start + 60_000)
 
         val fromRaw = first(row, FROM); val toRaw = first(row, TO)
@@ -209,14 +213,14 @@ class LogbookImporter(
     private fun airport(s: String): Place? = find(s.trim())
         ?: s.split(Regex("[^A-Za-z0-9]+")).filter { w -> w.length in 3..4 && w.none { it in 'a'..'z' } }.firstNotNullOfOrNull(find)
 
-    /** Czas z pierwszego pasującego pola. Godzina bez daty bierze datę z pola daty albo z [base]. */
-    private fun whenIs(row: Map<String, String>, names: List<String>, base: Long?): Long? {
+    /** Czas z pierwszego pasującego pola. Godzina bez daty bierze datę z pól [dates] albo z [base]. */
+    private fun whenIs(row: Map<String, String>, names: List<String>, dates: List<String>, base: Long?): Long? {
         var day: Long? = null
         for (n in names) {
             val m = first(row, listOf(n))?.let(::moment) ?: continue
             when {
                 m.timeOfDay != null -> {
-                    val d = first(row, DATE)?.let(::moment)?.at ?: base
+                    val d = dates.firstNotNullOfOrNull { first(row, listOf(it))?.let(::moment)?.at } ?: base
                     if (d != null) return d - Math.floorMod(d, DAY_MS) + m.timeOfDay
                 }
                 m.dateOnly -> day = day ?: m.at
@@ -234,16 +238,19 @@ class LogbookImporter(
     internal companion object {
         const val DAY_MS = 86_400_000L
         val START = ("start starttime departuretime actualdeparturetime departuredatetime offblocktime offblock blockoff blockofftime outtime takeofftime " +
-            "takeoff departedat startedat departureat starttimeutc departuretimeutc timedeparture datetime flightdate departuredate startdate date dateutc createdat").split(' ')
-        val DATE = "date dateutc flightdate departuredate startdate day".split(' ')
+            "takeoff departedat startedat departureat starttimeutc departuretimeutc timedeparture deptime deptimehhmm deptimeutc actualdep datetime flightdate departuredate " +
+            "depdate depdateddmmyy startdate date dateutc createdat").split(' ')
+        val DATE = "date dateutc flightdate departuredate depdate depdateddmmyy startdate day".split(' ')
+        /** Data do godziny lądowania: własna, a gdy jej nie ma — data lotu. */
+        val END_DATE = "arrdate arrdateddmmyy arrivaldate enddate landingdate".split(' ') + DATE
         val END = ("end endtime arrivaltime actualarrivaltime arrivaldatetime onblocktime onblock blockon blockontime intime landingtime arrivedat endedat " +
-            "arrivalat endtimeutc arrivaltimeutc timearrival").split(' ')
+            "arrivalat endtimeutc arrivaltimeutc timearrival arrtime arrtimehhmm arrtimeutc actualarr").split(' ')
         val FROM = ("from fromicao origin originicao originicaocode originident departure departureicao departureicaocode departureairport departureairporticao " +
             "departureident originairport originairporticao dep depicao depairport adep orig origicao").split(' ')
         val TO = ("to toicao destination destinationicao destinationicaocode destinationident arrival arrivalicao arrivalicaocode arrivalairport arrivalairporticao " +
             "arrivalident destinationairport destinationairporticao arr arricao arrairport ades dest desticao").split(' ')
         val AIRCRAFT = ("aircraft aircraftname aircrafttitle aircrafttype aircraftmodel aircrafttypename aircrafticao aircrafticaocode aircrafttypeicao aircraftcode " +
-            "plane airplane airframe airframename airframeicao actype model type registration aircraftregistration").split(' ')
+            "plane airplane airframe airframename airframeicao actype model type registration aircraftregistration aircraftreg").split(' ')
         val MINUTES = "durationmin durationminutes duration flighttime blocktime totaltime airtime flightduration flighttimeminutes elapsed".split(' ')
         val SECONDS = "durations durationsec durationseconds flighttimeseconds".split(' ')
         val DISTANCE = "distancenm distance dist distancenauticalmiles distanceflown flightdistance".split(' ')
@@ -277,7 +284,7 @@ class LogbookImporter(
         }
 
         fun timeOfDay(s: String): Long? {
-            val up = s.trim().uppercase().trimEnd('Z').trim()
+            val up = s.trim().uppercase().removeSuffix("UTC").removeSuffix("GMT").trimEnd('Z').trim()
             val pm = up.endsWith("PM"); val am = up.endsWith("AM")
             val p = up.removeSuffix("PM").removeSuffix("AM").trim().split(':')
             if (p.size !in 2..3) return null
@@ -288,6 +295,29 @@ class LogbookImporter(
             if (am && h == 12L) h = 0
             if (h !in 0..23 || m !in 0..59 || sec < 0 || sec >= 61) return null
             return h * 3_600_000 + m * 60_000 + sec.toLong() * 1000
+        }
+
+        /** Godzina bez dwukropka: „1200”, „0935”, „935” (SimToolkitPro). */
+        fun hhmm(s: String): Long? {
+            if (s.length !in 3..4 || s.any { it !in '0'..'9' }) return null
+            val n = s.toLong()
+            return if (n / 100 < 24 && n % 100 < 60) n / 100 * 3_600_000 + n % 100 * 60_000 else null
+        }
+
+        private val MONTHS = "january february march april may june july august september october november december".split(' ')
+
+        /** Data z angielską nazwą miesiąca („3 May 2024 10:15”, „May 3, 2024”): dzień (ms) i reszta z godziną. */
+        private fun namedMonth(s: String): Pair<Long, String>? {
+            val words = s.split(' ', ',', '-', '/', '.').filter { it.isNotEmpty() }
+            val month = words.firstNotNullOfOrNull { w ->
+                if (w.length < 3) null else MONTHS.indexOfFirst { it.startsWith(w.lowercase()) }.takeIf { it >= 0 }
+            } ?: return null
+            val timeAt = words.indexOfFirst { ':' in it }.let { if (it < 0) words.size else it }
+            val nums = words.take(timeAt).mapNotNull { it.toIntOrNull() }
+            if (nums.size != 2) return null
+            val (y, d) = if (nums[0] > 31) nums[0] to nums[1] else nums[1] to nums[0]
+            val day = date("$d/${month + 1}/${if (y < 100) y + 2000 else y}") ?: return null
+            return day to words.drop(timeAt).joinToString(" ")
         }
 
         fun date(s: String): Long? {
@@ -312,15 +342,17 @@ class LogbookImporter(
                 return when {
                     n >= 100_000_000_000 -> Moment(n)
                     n >= 600_000_000 -> Moment(n * 1000)
-                    else -> null
+                    else -> hhmm(s)?.let { Moment(null, timeOfDay = it) }
                 }
             }
             runCatching { Instant.parse(s) }.getOrNull()?.let { return Moment(it.toEpochMilli()) }
             runCatching { OffsetDateTime.parse(s) }.getOrNull()?.let { return Moment(it.toInstant().toEpochMilli()) }
             timeOfDay(s)?.let { return Moment(null, timeOfDay = it) }
             val i = s.indexOfAny(charArrayOf('T', ' '))
-            val day = date(if (i < 0) s else s.substring(0, i)) ?: return null
-            val time = if (i < 0) null else timeOfDay(s.substring(i + 1))
+            // Przecinek po dacie: „03/05/2024, 10:15”
+            val (day, rest) = namedMonth(s)
+                ?: ((date((if (i < 0) s else s.substring(0, i)).trimEnd(',')) ?: return null) to (if (i < 0) "" else s.substring(i + 1).trim()))
+            val time = timeOfDay(rest) ?: hhmm(rest)
             return if (time != null) Moment(day + time) else Moment(day, dateOnly = true)
         }
 

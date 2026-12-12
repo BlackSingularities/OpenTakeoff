@@ -13,6 +13,7 @@ mod callouts;
 mod chart;
 mod checklists;
 mod commands;
+mod diag;
 mod feedback;
 mod flightplan;
 mod fmt;
@@ -242,6 +243,7 @@ fn main() {
     let settings = Settings::load();
     let code = lang::init(&settings.language);
     feedback::install("opentakeoff", "OpenTakeoff", opentakeoff_core::version(), opentakeoff_core::paths::cache(), || lang::current() == "pl", true);
+    diag::install(opentakeoff_core::paths::cache().join("feedback-pending-crash.txt"));
     // Awaria przed pierwszym narysowaniem okna: komunikat Windows zamiast cichego zamknięcia
     win::install_startup_crash_dialog();
     // Jedna kopia programu: druga tylko pokazuje okno pierwszej

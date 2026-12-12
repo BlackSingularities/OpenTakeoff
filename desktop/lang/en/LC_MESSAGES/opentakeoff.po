@@ -5524,8 +5524,11 @@ msgstr "Reload the forecast"
 msgid "Prognoza modelu globalnego i teren z Open-Meteo, każdy punkt z godziny przelotu nad nim. Wznoszenie i zniżanie 500 ft/min, prędkość TAS i poziom z planu. Tylko do symulatora."
 msgstr "Global model forecast and terrain from Open-Meteo, each point at the time you pass over it. Climb and descent at 500 ft/min, TAS and cruise level from the plan. For simulator use only."
 
-msgid "Zaimportowano: {a}, bez daty albo znanego lotniska: {n}"
-msgstr "Imported: {a}, without a date or a known airport: {n}"
+msgid "Zaimportowano: {a}, bez czytelnej daty: {d}, z nieznanym lotniskiem: {n}"
+msgstr "Imported: {a}, without a readable date: {d}, with an unknown airport: {n}"
+
+msgid "Zaimportowano: {a}. Baza lotnisk nie jest jeszcze wczytana – zaimportuj plik ponownie za chwilę"
+msgstr "Imported: {a}. The airport database is not loaded yet – import the file again in a moment"
 
 msgid "W pliku nie ma lotów"
 msgstr "There are no flights in this file"

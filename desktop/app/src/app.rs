@@ -405,7 +405,7 @@ pub fn import() {
     let store = st.borrow().host.logbook.clone();
     let mut total = opentakeoff_core::logbook::ImportResult::default();
     let mut errors = Vec::new();
-    let mut unusable = 0;
+    let (mut no_date, mut no_airport) = (0, 0);
     for p in paths {
         let Ok(bytes) = std::fs::read(&p) else { continue };
         let is_gpx = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("gpx"));
@@ -425,7 +425,8 @@ pub fn import() {
             let find = |s: &str| db.as_ref()?.get(s).map(|a| (a.ident.clone(), a.lat, a.lon));
             let near = |lat: f64, lon: f64| db.as_ref()?.nearest(lat, lon).map(|a| a.ident.clone());
             opentakeoff_core::logbook::foreign::decode(&bytes, &opentakeoff_core::logbook::foreign::Airports { find: &find, near: &near }).map(|d| {
-                unusable += d.unusable;
+                no_date += d.no_date;
+                no_airport += d.no_airport;
                 d.flights
             })
         };
@@ -441,8 +442,10 @@ pub fn import() {
     if !errors.is_empty() {
         log::warn(&errors.join("; "));
     }
-    toast(if errors.is_empty() && unusable > 0 {
-        trf!("Zaimportowano: {a}, bez daty albo znanego lotniska: {n}", a = fmt::flights(total.added), n = unusable)
+    toast(if errors.is_empty() && no_airport > 0 && airports::db().is_none() {
+        trf!("Zaimportowano: {a}. Baza lotnisk nie jest jeszcze wczytana – zaimportuj plik ponownie za chwilę", a = fmt::flights(total.added))
+    } else if errors.is_empty() && no_date + no_airport > 0 {
+        trf!("Zaimportowano: {a}, bez czytelnej daty: {d}, z nieznanym lotniskiem: {n}", a = fmt::flights(total.added), d = no_date, n = no_airport)
     } else if errors.is_empty() {
         trf!("Zaimportowano: {a}, pominięte (już są w dzienniku): {s}", a = fmt::flights(total.added), s = total.skipped)
     } else {

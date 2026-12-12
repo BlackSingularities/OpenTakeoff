@@ -14,12 +14,17 @@ use crate::navdata::math::distance_nm;
 
 const START: &[&str] = &[
     "start", "starttime", "departuretime", "actualdeparturetime", "departuredatetime", "offblocktime", "offblock", "blockoff", "blockofftime", "outtime", "takeofftime", "takeoff", "departedat", "startedat",
-    "departureat", "starttimeutc", "departuretimeutc", "timedeparture", "datetime", "flightdate", "departuredate", "startdate", "date", "dateutc", "createdat",
+    "departureat", "starttimeutc", "departuretimeutc", "timedeparture", "deptime", "deptimehhmm", "deptimeutc", "actualdep", "datetime", "flightdate", "departuredate", "depdate", "depdateddmmyy", "startdate", "date", "dateutc",
+    "createdat",
 ];
-const DATE: &[&str] = &["date", "dateutc", "flightdate", "departuredate", "startdate", "day"];
+const DATE: &[&str] = &["date", "dateutc", "flightdate", "departuredate", "depdate", "depdateddmmyy", "startdate", "day"];
+/// Data do godziny lądowania: własna, a gdy jej nie ma – data lotu.
+const END_DATE: &[&str] = &[
+    "arrdate", "arrdateddmmyy", "arrivaldate", "enddate", "landingdate", "date", "dateutc", "flightdate", "departuredate", "depdate", "depdateddmmyy", "startdate", "day",
+];
 const END: &[&str] = &[
     "end", "endtime", "arrivaltime", "actualarrivaltime", "arrivaldatetime", "onblocktime", "onblock", "blockon", "blockontime", "intime", "landingtime", "arrivedat", "endedat", "arrivalat", "endtimeutc", "arrivaltimeutc",
-    "timearrival",
+    "timearrival", "arrtime", "arrtimehhmm", "arrtimeutc", "actualarr",
 ];
 const FROM: &[&str] = &[
     "from", "fromicao", "origin", "originicao", "originicaocode", "originident", "departure", "departureicao", "departureicaocode", "departureairport", "departureairporticao", "departureident", "originairport",
@@ -31,7 +36,7 @@ const TO: &[&str] = &[
 ];
 const AIRCRAFT: &[&str] = &[
     "aircraft", "aircraftname", "aircrafttitle", "aircrafttype", "aircraftmodel", "aircrafttypename", "aircrafticao", "aircrafticaocode", "aircrafttypeicao", "aircraftcode", "plane", "airplane", "airframe", "airframename",
-    "airframeicao", "actype", "model", "type", "registration", "aircraftregistration",
+    "airframeicao", "actype", "model", "type", "registration", "aircraftregistration", "aircraftreg",
 ];
 const MINUTES: &[&str] = &["durationmin", "durationminutes", "duration", "flighttime", "blocktime", "totaltime", "airtime", "flightduration", "flighttimeminutes", "elapsed"];
 const SECONDS: &[&str] = &["durations", "durationsec", "durationseconds", "flighttimeseconds"];
@@ -53,18 +58,26 @@ pub struct Airports<'a> {
 #[derive(Debug, Default)]
 pub struct Decoded {
     pub flights: Vec<FlightLog>,
-    /// Wpisy, których nie dało się użyć (bez daty albo bez znanego lotniska).
-    pub unusable: usize,
+    /// Wpisy, w których nie dało się odczytać daty.
+    pub no_date: usize,
+    /// Wpisy z datą, ale bez znanego lotniska (i bez toru lotu).
+    pub no_airport: usize,
 }
 
 impl Decoded {
+    /// Wpisy, których nie dało się użyć.
+    pub fn unusable(&self) -> usize {
+        self.no_date + self.no_airport
+    }
+
     fn add(&mut self, other: Decoded) {
         for f in other.flights {
             if !self.flights.iter().any(|x| x.id == f.id) {
                 self.flights.push(f);
             }
         }
-        self.unusable += other.unusable;
+        self.no_date += other.no_date;
+        self.no_airport += other.no_airport;
     }
 }
 
@@ -81,7 +94,7 @@ pub fn decode(bytes: &[u8], airports: &Airports) -> Result<Decoded, String> {
         Some(_) => csv_text(text, airports)?,
         None => Decoded::default(),
     };
-    if out.flights.is_empty() && out.unusable == 0 {
+    if out.flights.is_empty() && out.unusable() == 0 {
         return Err(crate::lang::tr("W pliku nie ma lotów").into());
     }
     Ok(out)
@@ -107,7 +120,7 @@ fn zip(bytes: &[u8], airports: &Airports) -> Result<Decoded, String> {
             out.add(d);
         }
     }
-    if out.flights.is_empty() && out.unusable == 0 {
+    if out.flights.is_empty() && out.unusable() == 0 {
         return Err(crate::lang::tr("W pliku nie ma lotów").into());
     }
     Ok(out)
@@ -118,7 +131,7 @@ fn gpx(text: &str, airports: &Airports) -> Result<Decoded, String> {
     f.from = f.track.first().and_then(|p| (airports.near)(p.lat, p.lon));
     f.to = f.track.last().and_then(|p| (airports.near)(p.lat, p.lon));
     f.id = stable_id(f.start, f.from.as_deref().unwrap_or(""), f.to.as_deref().unwrap_or(""));
-    Ok(Decoded { flights: vec![f], unusable: 0 })
+    Ok(Decoded { flights: vec![f], ..Default::default() })
 }
 
 type Row = HashMap<String, String>;
@@ -231,11 +244,12 @@ struct Moment {
 }
 
 fn time_of_day(s: &str) -> Option<i64> {
-    let up = s.trim().trim_end_matches(['Z', 'z']).trim().to_uppercase();
+    let up = s.trim().to_uppercase();
+    let up = up.strip_suffix("UTC").or_else(|| up.strip_suffix("GMT")).unwrap_or(&up).trim_end_matches('Z').trim();
     let (body, pm, am) = match (up.strip_suffix("PM"), up.strip_suffix("AM")) {
         (Some(x), _) => (x.trim(), true, false),
         (_, Some(x)) => (x.trim(), false, true),
-        _ => (up.as_str(), false, false),
+        _ => (up, false, false),
     };
     let p: Vec<&str> = body.split(':').collect();
     if p.len() < 2 || p.len() > 3 {
@@ -254,6 +268,32 @@ fn time_of_day(s: &str) -> Option<i64> {
         return None;
     }
     Some(h * 3_600_000 + m * 60_000 + sec as i64 * 1000)
+}
+
+/// Godzina bez dwukropka: „1200”, „0935”, „935” (SimToolkitPro).
+fn hhmm(s: &str) -> Option<i64> {
+    if !(3..=4).contains(&s.len()) || !s.bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let n: i64 = s.parse().ok()?;
+    let (h, m) = (n / 100, n % 100);
+    (h < 24 && m < 60).then_some(h * 3_600_000 + m * 60_000)
+}
+
+/// Data z angielską nazwą miesiąca („3 May 2024 10:15”, „May 3, 2024”): dzień (ms) i reszta z godziną.
+fn named_month(s: &str) -> Option<(i64, String)> {
+    const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+    let words: Vec<&str> = s.split([' ', ',', '-', '/', '.']).filter(|w| !w.is_empty()).collect();
+    let is_month = |w: &str| {
+        let w = w.to_lowercase();
+        if w.len() < 3 { None } else { MONTHS.iter().position(|m| m.starts_with(&w)) }
+    };
+    let month = words.iter().find_map(|w| is_month(w))? as i64 + 1;
+    let time_at = words.iter().position(|w| w.contains(':')).unwrap_or(words.len());
+    let nums: Vec<i64> = words[..time_at].iter().filter_map(|w| w.parse().ok()).collect();
+    let [a, b] = nums[..] else { return None };
+    let (y, d) = if a > 31 { (a, b) } else { (b, a) };
+    Some((date(&format!("{d}/{month}/{}", if y < 100 { y + 2000 } else { y }))?, words[time_at..].join(" ")))
 }
 
 fn date(s: &str) -> Option<i64> {
@@ -282,7 +322,7 @@ fn moment(s: &str) -> Option<Moment> {
         return match n as i64 {
             x if x >= 100_000_000_000 => full(x),
             x if x >= 600_000_000 => full(x * 1000),
-            _ => None,
+            _ => hhmm(s).map(|t| Moment { at: None, date_only: false, time_of_day: Some(t) }),
         };
     }
     if let Ok(d) = chrono::DateTime::parse_from_rfc3339(s) {
@@ -291,24 +331,30 @@ fn moment(s: &str) -> Option<Moment> {
     if let Some(t) = time_of_day(s) {
         return Some(Moment { at: None, date_only: false, time_of_day: Some(t) });
     }
-    let (d, t) = match s.find(['T', ' ']) {
-        Some(i) => (&s[..i], s[i + 1..].trim()),
-        None => (s, ""),
+    let (day, t) = match named_month(s) {
+        Some(x) => x,
+        None => {
+            // Przecinek po dacie: „03/05/2024, 10:15”
+            let (d, t) = match s.find(['T', ' ']) {
+                Some(i) => (&s[..i], s[i + 1..].trim()),
+                None => (s, ""),
+            };
+            (date(d.trim_end_matches(','))?, t.to_string())
+        }
     };
-    let day = date(d)?;
-    match time_of_day(t) {
+    match time_of_day(&t).or_else(|| hhmm(&t)) {
         Some(t) => full(day + t),
         None => Some(Moment { at: Some(day), date_only: true, time_of_day: None }),
     }
 }
 
-/// Czas z pierwszego pasującego pola. Godzina bez daty bierze datę z pola daty albo z `base`.
-fn when(row: &Row, names: &[&str], base: Option<i64>) -> Option<i64> {
+/// Czas z pierwszego pasującego pola. Godzina bez daty bierze datę z pól `dates` albo z `base`.
+fn when(row: &Row, names: &[&str], dates: &[&str], base: Option<i64>) -> Option<i64> {
     let mut day: Option<i64> = None;
     for n in names {
         let Some(m) = first(row, &[*n]).and_then(moment) else { continue };
         if let Some(t) = m.time_of_day {
-            let d = first(row, DATE).and_then(moment).and_then(|x| x.at).map(|x| x - x.rem_euclid(DAY_MS)).or(base.map(|b| b - b.rem_euclid(DAY_MS)));
+            let d = dates.iter().find_map(|n| first(row, &[*n]).and_then(moment).and_then(|x| x.at)).map(|x| x - x.rem_euclid(DAY_MS)).or(base.map(|b| b - b.rem_euclid(DAY_MS)));
             if let Some(d) = d {
                 return Some(d + t);
             }
@@ -358,15 +404,16 @@ fn push(out: &mut Decoded, row: &Row, track: Vec<TrackPoint>, airports: &Airport
             }
         }
         // Wiersz bez lotniska i bez daty to nie lot (podsumowanie, pusty wiersz)
-        None if first(row, FROM).is_some() || first(row, TO).is_some() => out.unusable += 1,
-        None => {}
+        None if first(row, FROM).is_none() && first(row, TO).is_none() => {}
+        None if when(row, START, DATE, None).is_none() => out.no_date += 1,
+        None => out.no_airport += 1,
     }
 }
 
 fn flight(row: &Row, mut track: Vec<TrackPoint>, airports: &Airports) -> Option<FlightLog> {
-    let start = when(row, START, None)?;
+    let start = when(row, START, DATE, None)?;
     let dur = duration(row).filter(|d| *d > 0 && *d < 2 * DAY_MS);
-    let mut end = when(row, END, Some(start)).filter(|e| *e != start);
+    let mut end = when(row, END, END_DATE, Some(start)).filter(|e| *e != start);
     if let Some(e) = end {
         if e < start {
             // Godziny bez daty: lądowanie po północy
@@ -441,7 +488,7 @@ mod tests {
     #[test]
     fn csv_with_dates_and_minutes() {
         let d = run("Date,Origin ICAO,Destination ICAO,Aircraft,Duration,Distance\n2024-05-03 10:15,EPWA,EPGD,\"A320, Fenix\",55,170\n2024-05-04 10:00,ZZZZ,YYYY,A320,50,100\n").unwrap();
-        assert_eq!((d.flights.len(), d.unusable), (1, 1));
+        assert_eq!((d.flights.len(), d.no_date, d.no_airport), (1, 0, 1));
         let f = &d.flights[0];
         assert_eq!((f.from.as_deref(), f.to.as_deref(), f.aircraft.as_deref()), (Some("EPWA"), Some("EPGD"), Some("A320, Fenix")));
         assert_eq!((f.start, f.duration_min(), f.distance_nm), (1_714_731_300_000, 55, 170));
@@ -456,6 +503,30 @@ mod tests {
         assert_eq!(f.duration_min(), 55);
         assert_eq!(f.from.as_deref(), Some("EPWA"));
         assert!((140..=170).contains(&f.distance_nm), "{}", f.distance_nm);
+    }
+
+    /// Nagłówek i zapis dat z prawdziwego eksportu SimToolkitPro („My Logbook” → „Export CSV”).
+    #[test]
+    fn simtoolkitpro_csv() {
+        let d = run("DepartureICAO,ArrivalICAO,AircraftReg,AirframeICAO,Callsign,FlightNo,Network,DepDate (DD/MM/YY),DepTime (HHMM),ArrDate (DD/MM/YY),ArrTime (HHMM)\n\
+            EPWA,EPGD,SP-ABC,A320,LOT1,LO1,,03/05/2024,1015,03/05/2024,1110\n\
+            EPGD,EPWA,SP-ABC,A320,LOT2,LO2,VATSIM,03/05/24,2330,04/05/24,0025\n\
+            EPGD,EPWA,SP-ABC,A320,LOT3,LO3,,,,,\n")
+        .unwrap();
+        assert_eq!((d.flights.len(), d.no_date, d.no_airport), (2, 1, 0));
+        let (a, b) = (&d.flights[0], &d.flights[1]);
+        assert_eq!((a.start, a.duration_min(), a.aircraft.as_deref()), (1_714_731_300_000, 55, Some("A320")));
+        assert_eq!((a.from.as_deref(), a.to.as_deref()), (Some("EPWA"), Some("EPGD")));
+        assert_eq!((b.start, b.duration_min()), (1_714_779_000_000, 55));
+    }
+
+    #[test]
+    fn date_formats() {
+        for s in ["2024-05-03T10:15:00Z", "03/05/2024, 10:15", "03/05/2024 1015", "3 May 2024 10:15", "May 3, 2024 10:15 AM", "03-May-24 10:15 UTC", "2024-05-03 10:15:00 UTC"] {
+            assert_eq!(moment(s).and_then(|m| m.at), Some(1_714_731_300_000), "{s}");
+        }
+        assert!(moment("2561").is_none() && moment("12").is_none());
+        assert_eq!(moment("0935").and_then(|m| m.time_of_day), Some(34_500_000));
     }
 
     #[test]
