@@ -1,3 +1,8 @@
+## 3.14.3
+
+- Android: aplikacja nie zamyka się już, gdy pogody lotniska nie da się pobrać, np. przy lotnisku bez kodu ICAO (PL-0244) albo bez internetu.
+- Windows i Android: lotnisko bez kodu ICAO na liście ulubionych lub obserwowanych nie blokuje już pogody pozostałych lotnisk. Przy takim lotnisku program podaje brak METAR-u zamiast błędu.
+
 ## 3.14.2
 
 - Import dziennika z SimToolkitPro (CSV) na Windows i Androidzie wczytuje loty. Program nie rozpoznawał daty i godziny w tym pliku i odrzucał wszystkie wpisy.
