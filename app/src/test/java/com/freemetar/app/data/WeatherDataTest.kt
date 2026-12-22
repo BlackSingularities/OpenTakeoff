@@ -12,6 +12,12 @@ class WeatherDataTest {
     private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
 
     @Test
+    fun localAirportCodesAreNotSentToWeatherApi() {
+        assertTrue(listOf("EPWA", "S50", "00AK").all(WeatherApi::isStation))
+        assertFalse(listOf("PL-0244", "PL0244", "", "EP WA").any(WeatherApi::isStation))
+    }
+
+    @Test
     fun sigmetParsedWithAreaAndLevels() {
         val list = HazardParser.sigmets(res("sigmet.json"))
         assertEquals(3, list.size)

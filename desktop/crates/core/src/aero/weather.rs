@@ -54,6 +54,12 @@ fn get(url: &str) -> Result<String, String> {
         .map_err(|e| e.to_string())
 }
 
+/// Czy to może być kod stacji pogodowej. Małe lotniska mają w OurAirports własne oznaczenia (np. PL-0244);
+/// API odpowiada na nie HTTP 400 i odrzuca całe zapytanie, razem z poprawnymi kodami.
+fn is_station(id: &str) -> bool {
+    (3..=4).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
 fn num(o: &Value, k: &str) -> Option<f64> {
     match o.get(k)? {
         Value::Number(n) => n.as_f64(),
@@ -124,6 +130,9 @@ impl WeatherClient {
 
     /// Depesze z ostatnich `hours` godzin, najnowsza pierwsza.
     pub fn metars(&self, icao: &str, hours: u32) -> Result<Vec<Metar>, String> {
+        if !is_station(icao) {
+            return Ok(Vec::new());
+        }
         let key = format!("{icao}|{hours}");
         if let Some((t, v)) = self.metars.lock().get(&key) {
             if t.elapsed() < TTL {
@@ -145,6 +154,7 @@ impl WeatherClient {
 
     /// Bieżące METAR-y wielu lotnisk naraz (lista obserwowanych).
     pub fn latest(&self, ids: &[String]) -> Result<Vec<Metar>, String> {
+        let ids: Vec<&str> = ids.iter().map(String::as_str).filter(|i| is_station(i)).collect();
         if ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -161,6 +171,9 @@ impl WeatherClient {
     }
 
     pub fn taf(&self, icao: &str) -> Result<Option<Taf>, String> {
+        if !is_station(icao) {
+            return Ok(None);
+        }
         if let Some((t, v)) = self.tafs.lock().get(icao) {
             if t.elapsed() < TTL {
                 return Ok(v.clone());
@@ -201,6 +214,12 @@ pub fn flight_category(m: &Metar) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_codes_are_not_stations() {
+        assert!(["EPWA", "S50", "00AK"].iter().all(|i| is_station(i)));
+        assert!(!["PL-0244", "PL0244", "", "EP-1"].iter().any(|i| is_station(i)));
+    }
 
     #[test]
     fn parse_api_json() {

@@ -19,9 +19,18 @@ object WeatherApi {
     private const val BASE = "https://aviationweather.gov/api/data"
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
+    private val STATION = Regex("[A-Za-z0-9]{3,4}")
+
+    /**
+     * Czy to może być kod stacji pogodowej. Małe lotniska mają w OurAirports własne oznaczenia (np. PL-0244);
+     * API odpowiada na nie HTTP 400 i odrzuca całe zapytanie, razem z poprawnymi kodami.
+     */
+    internal fun isStation(id: String): Boolean = STATION.matches(id)
+
     suspend fun metars(ids: Collection<String>, hours: Int = 1, timeoutMs: Long = 0): List<Metar> {
-        if (ids.isEmpty()) return emptyList()
-        val body = Http.get("$BASE/metar?ids=${ids.joinToString(",")}&format=json&hours=$hours", timeoutMs)
+        val stations = ids.filter(::isStation)
+        if (stations.isEmpty()) return emptyList()
+        val body = Http.get("$BASE/metar?ids=${stations.joinToString(",")}&format=json&hours=$hours", timeoutMs)
         if (body.isBlank()) return emptyList()
         return json.parseToJsonElement(body).jsonArray.mapNotNull { runCatching { parseMetar(it.jsonObject) }.getOrNull() }
     }
@@ -48,9 +57,10 @@ object WeatherApi {
 
     /** Raporty pilotów w promieniu od lotniska z ostatnich 3 godzin (głównie USA i Północny Atlantyk). */
     suspend fun pireps(id: String, distanceNm: Int = 100): List<Pirep> =
-        HazardParser.pireps(Http.get("$BASE/pirep?id=$id&distance=$distanceNm&format=json&age=3"))
+        if (!isStation(id)) emptyList() else HazardParser.pireps(Http.get("$BASE/pirep?id=$id&distance=$distanceNm&format=json&age=3"))
 
     suspend fun taf(id: String): Taf? {
+        if (!isStation(id)) return null
         val body = Http.get("$BASE/taf?ids=$id&format=json")
         if (body.isBlank()) return null
         val o = json.parseToJsonElement(body).jsonArray.firstOrNull()?.jsonObject ?: return null

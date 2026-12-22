@@ -671,10 +671,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshWeather(ident: String) = viewModelScope.launch {
         _detail.update { it?.copy(loading = true, error = null) }
         try {
-            val hist = async { WeatherApi.metars(listOf(ident), hours = 12) }
-            val taf = async { runCatching { WeatherApi.taf(ident) }.getOrNull() }
-            val history = hist.await().sortedByDescending { it.obsTimeEpoch }
-            val bundle = WeatherBundle(history.firstOrNull(), history, taf.await(), System.currentTimeMillis())
+            // Osobny zakres: błąd w async uruchomionym wprost w launch zamyka aplikację mimo catch poniżej
+            val bundle = coroutineScope {
+                val hist = async { WeatherApi.metars(listOf(ident), hours = 12) }
+                val taf = async { runCatching { WeatherApi.taf(ident) }.getOrNull() }
+                val history = hist.await().sortedByDescending { it.obsTimeEpoch }
+                WeatherBundle(history.firstOrNull(), history, taf.await(), System.currentTimeMillis())
+            }
             _detail.update { if (it?.ident == ident) it.copy(weather = bundle, loading = false) else it }
             // Pogoda na lotniskach w pobliżu — jedna paczka
             val near = _detail.value?.nearby?.map { it.first.ident }.orEmpty()
