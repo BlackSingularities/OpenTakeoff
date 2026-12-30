@@ -11,7 +11,7 @@ coroutines = "1.9.0"
 datastore = "1.1.1"
 coreKtx = "1.15.0"
 junit = "4.13.2"
-maplibre = "11.8.0"
+maplibre = "13.8.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
