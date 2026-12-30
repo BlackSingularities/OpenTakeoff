@@ -329,6 +329,14 @@ fn handle(inner: Arc<Inner>, mut stream: TcpStream) {
     let Some(req) = read_head(&mut stream) else { return };
     let upgrade = req.headers.get("upgrade").is_some_and(|v| v.eq_ignore_ascii_case("websocket"));
     if upgrade {
+        // Właściwe aplikacje (telefon przez okhttp, drugi komputer przez tungstenite) nie wysyłają
+        // nagłówka Origin. Przeglądarka przy połączeniu WebSocket ze skryptu strony wysyła go zawsze,
+        // więc jego obecność oznacza stronę WWW otwartą w sieci lokalnej (ryzyko DNS-rebinding/CSRF na
+        // urządzenie) – odrzucamy. Strony OBS idą zwykłym HTTP (nie tędy), więc ich to nie dotyczy.
+        if req.headers.contains_key("origin") {
+            let _ = respond(&mut stream, 403, "text/plain", b"Forbidden");
+            return;
+        }
         let Some(key) = req.headers.get("sec-websocket-key") else {
             let _ = respond(&mut stream, 400, "text/plain", b"Bad Request");
             return;
@@ -883,6 +891,15 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         assert!(gone, "sesja unieważnionego telefonu nadal otwarta");
+        srv.stop();
+    }
+
+    #[test]
+    fn rejects_browser_origin() {
+        let (srv, _p, port) = server();
+        let mut req = format!("ws://127.0.0.1:{port}/").into_client_request().unwrap();
+        req.headers_mut().insert("Origin", "https://evil.example".parse().unwrap());
+        assert!(tungstenite::connect(req).is_err(), "połączenie WS z nagłówkiem Origin musi być odrzucone");
         srv.stop();
     }
 

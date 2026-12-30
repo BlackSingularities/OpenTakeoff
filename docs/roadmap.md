@@ -1,6 +1,6 @@
 # OpenTakeoff – plan rozwoju
 
-Stan na listopad 2026 (wersja 3.7.0). Szczegóły każdego wydania są w [CHANGELOG.md](../CHANGELOG.md).
+Stan na grudzień 2026 (wersja 3.14.3). Szczegóły każdego wydania są w [CHANGELOG.md](../CHANGELOG.md).
 
 ## Co już jest
 

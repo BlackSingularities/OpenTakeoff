@@ -1109,6 +1109,7 @@
   "update_ui.new_version": "New version {0}",
   "update_ui.you_have_a_new_version_is": "You have {0}. A new version is available{1}.",
   "updater.empty_response": "Empty response",
+  "updater.checksum_mismatch": "Downloaded update failed the checksum check — not installed.",
   "welcome.3d_map_with_flight_track": "3D map with flight track",
   "welcome.airports_with_metar_sigmet_route_and": "Airports with METAR, SIGMET, route and real-time vertical profile",
   "welcome.automatic_recording_with_landing_score_and": "Automatic recording with landing score and GPX export",

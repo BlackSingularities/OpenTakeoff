@@ -13,12 +13,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 
 data class UpdateInfo(
     val versionName: String,
@@ -27,6 +29,8 @@ data class UpdateInfo(
     val apkUrl: String,
     val sizeBytes: Long,
     val pageUrl: String,
+    /** Adres SHA256SUMS.txt z wydania (null – starsze wydanie bez sum). */
+    val sha256Url: String? = null,
 )
 
 /**
@@ -47,15 +51,18 @@ object Updater {
         if (parts.size != 3) return null
         val code = parts[0] * 10000 + parts[1] * 100 + parts[2]
         if (code <= BuildConfig.VERSION_CODE) return null
-        val apk = o["assets"]?.jsonArray?.map { it.jsonObject }
-            ?.firstOrNull { (it["name"] as? JsonPrimitive)?.contentOrNull?.endsWith(".apk") == true } ?: return null
+        val assets = o["assets"]?.jsonArray?.map { it.jsonObject }
+        fun name(a: JsonObject) = (a["name"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        fun url(a: JsonObject) = (a["browser_download_url"] as? JsonPrimitive)?.contentOrNull
+        val apk = assets?.firstOrNull { name(it).endsWith(".apk") } ?: return null
         return UpdateInfo(
             versionName = tag,
             versionCode = code,
             notes = "",
-            apkUrl = (apk["browser_download_url"] as JsonPrimitive).content,
+            apkUrl = url(apk) ?: return null,
             sizeBytes = (apk["size"] as? JsonPrimitive)?.longOrNull ?: 0L,
             pageUrl = "",
+            sha256Url = assets?.firstOrNull { name(it).equals("SHA256SUMS.txt", ignoreCase = true) }?.let(::url),
         )
     }
 
@@ -64,7 +71,17 @@ object Updater {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val target = File(dir, "OpenTakeoff-${info.versionName}.apk")
+        // Oczekiwana suma SHA-256 z SHA256SUMS.txt wydania (gdy jest). Przy starszym wydaniu bez sum
+        // integralność i tak chroni podpis APK sprawdzany przez instalator systemu.
+        val expected = info.sha256Url?.let { url ->
+            runCatching {
+                Http.get(url).lineSequence()
+                    .firstOrNull { it.trimEnd().endsWith(target.name) }
+                    ?.trim()?.substringBefore(' ')?.lowercase()
+            }.getOrNull()
+        }
         val req = Request.Builder().url(info.apkUrl).build()
+        val digest = MessageDigest.getInstance("SHA-256")
         Http.client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
             val body = resp.body ?: throw IOException(loc("updater.empty_response"))
@@ -77,10 +94,18 @@ object Updater {
                         val n = input.read(buf)
                         if (n < 0) break
                         out.write(buf, 0, n)
+                        digest.update(buf, 0, n)
                         done += n
                         if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
                     }
                 }
+            }
+        }
+        if (expected != null) {
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (actual != expected) {
+                target.delete()
+                throw IOException(loc("updater.checksum_mismatch"))
             }
         }
         target

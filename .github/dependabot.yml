@@ -1,0 +1,26 @@
+# Automatyczne propozycje aktualizacji zależności (bezpieczeństwo i wersje).
+# Grupujemy drobne aktualizacje, żeby nie zasypywać repozytorium osobnymi PR-ami.
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/desktop"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      rust-minor:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      android-minor:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

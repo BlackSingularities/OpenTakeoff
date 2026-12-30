@@ -1109,6 +1109,7 @@
   "update_ui.new_version": "Nueva versión {0}",
   "update_ui.you_have_a_new_version_is": "Tienes la {0}. Hay una nueva versión disponible{1}.",
   "updater.empty_response": "Respuesta vacía",
+  "updater.checksum_mismatch": "La actualización descargada no pasó la verificación de suma — no se instaló.",
   "welcome.3d_map_with_flight_track": "Mapa 3D con trayectoria de vuelo",
   "welcome.airports_with_metar_sigmet_route_and": "Aeropuertos con METAR, SIGMET, ruta y perfil vertical en tiempo real",
   "welcome.automatic_recording_with_landing_score_and": "Grabación automática de cada vuelo con puntuación del aterrizaje y exportación a GPX",

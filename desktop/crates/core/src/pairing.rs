@@ -12,6 +12,11 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FAILURES: u32 = 5;
 pub const BLOCK_TIME: Duration = Duration::from_secs(60);
+/// Globalny limit błędnych prób (ze wszystkich adresów łącznie) w oknie [`BLOCK_TIME`]. Po przekroczeniu
+/// zgadywanie kodu jest wstrzymane na [`BLOCK_TIME`]. Chroni przed atakiem rozproszonym po wielu adresach,
+/// których blokada per-IP nie łapie. Poprawny kod i ważny token działają mimo tej blokady, więc nie odcina
+/// ona użytkownika w trakcie ataku.
+pub const GLOBAL_MAX_FAILURES: u32 = 30;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum PairResult {
@@ -42,6 +47,10 @@ struct Inner {
     code: String,
     devices: Vec<Device>,
     failures: HashMap<String, (u32, Option<Instant>)>,
+    /// Globalny licznik błędnych prób i okno czasu oraz ewentualna blokada zgadywania do danej chwili.
+    global_fails: u32,
+    global_window: Instant,
+    global_block: Option<Instant>,
 }
 
 pub struct Pairing {
@@ -91,7 +100,10 @@ impl Pairing {
                 }
             }
         }
-        let p = Self { path, inner: Mutex::new(Inner { code: new_code(), devices, failures: HashMap::new() }) };
+        let p = Self {
+            path,
+            inner: Mutex::new(Inner { code: new_code(), devices, failures: HashMap::new(), global_fails: 0, global_window: Instant::now(), global_block: None }),
+        };
         p.save();
         p
     }
@@ -170,12 +182,30 @@ impl Pairing {
         if let Some(c) = code.filter(|c| !c.is_empty()) {
             if fixed_time_eq(c, &g.code) {
                 g.failures.remove(ip);
+                g.global_fails = 0; // poprawny kod kasuje globalny licznik błędów
                 let token = new_token();
                 g.devices.push(Device { token: token.clone(), paired_at: crate::source::unix_ms(), last_ip: ip.to_string(), ..Default::default() });
                 drop(g);
                 self.save();
                 return PairResult::Ok(token);
             }
+        }
+        // Zła próba. Globalna blokada zgadywania obejmuje tylko błędne próby (poprawny kod/token przeszedł
+        // wyżej), więc atak rozproszony po wielu adresach jest dławiony, a użytkownik nie jest odcinany.
+        if let Some(until) = g.global_block {
+            if until > now {
+                return PairResult::RateLimited;
+            }
+            g.global_block = None;
+        }
+        if now.duration_since(g.global_window) > BLOCK_TIME {
+            g.global_window = now;
+            g.global_fails = 0;
+        }
+        g.global_fails += 1;
+        if g.global_fails >= GLOBAL_MAX_FAILURES {
+            g.global_block = Some(now + BLOCK_TIME);
+            g.global_fails = 0;
         }
         let count = g.failures.get(ip).map(|f| f.0).unwrap_or(0) + 1;
         let entry = if count >= MAX_FAILURES { (0, Some(now + BLOCK_TIME)) } else { (count, None) };
@@ -221,6 +251,20 @@ mod tests {
         let code = p.code();
         assert_eq!(p.try_pair("2.2.2.2", Some(&code), None), PairResult::RateLimited);
         assert!(matches!(p.try_pair("3.3.3.3", Some(&code), None), PairResult::Ok(_)));
+    }
+
+    #[test]
+    fn global_throttle_across_ips() {
+        let p = Pairing::new(None);
+        // Pojedyncze błędne próby z wielu adresów nie wpadają w limit per-IP, ale sumują się globalnie.
+        for i in 0..GLOBAL_MAX_FAILURES {
+            assert_eq!(p.try_pair(&format!("10.0.0.{i}"), Some("000000x"), None), PairResult::Failed);
+        }
+        // Kolejna błędna próba z nowego adresu jest już zdławiona globalnie.
+        assert_eq!(p.try_pair("10.0.9.9", Some("000000x"), None), PairResult::RateLimited);
+        // Mimo globalnej blokady poprawny kod z czystego adresu nadal paruje (użytkownik nie jest odcięty).
+        let code = p.code();
+        assert!(matches!(p.try_pair("10.0.8.8", Some(&code), None), PairResult::Ok(_)));
     }
 
     #[test]
