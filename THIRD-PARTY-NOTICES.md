@@ -1,8 +1,8 @@
 # Third-party notices
 
-OpenTakeoff is MIT-licensed (see `LICENSE`). It builds on third-party software and
-data distributed under their own terms, listed below. This summary is informational;
-each component's own licence text governs.
+OpenTakeoff is licensed under the Apache License 2.0 (see `LICENSE` and `NOTICE`).
+It builds on third-party software and data distributed under their own terms, listed
+below. This summary is informational; each component's own licence text governs.
 
 ## Runtime libraries
 

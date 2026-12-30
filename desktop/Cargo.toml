@@ -7,7 +7,7 @@ version = "3.14.3"
 authors = ["Adam Rędzikowski"]
 edition = "2021"
 rust-version = "1.85"
-license = "MIT"
+license = "Apache-2.0"
 
 [workspace.dependencies]
 opentakeoff-core = { path = "crates/core" }

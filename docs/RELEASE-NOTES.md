@@ -224,4 +224,4 @@ docs/
 
 **Made with ❤️ by BlackSingularities**
 
-**License:** MIT
+**License:** Apache-2.0
