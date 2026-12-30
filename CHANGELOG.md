@@ -1,4 +1,4 @@
-## Nieopublikowane
+## 3.15.0
 
 - Windows i Android: ruch VATSIM i IVAO na mapie. Włącza się w warstwach mapy (na Windows przycisk w grupie „Pogoda”). Widać samoloty z obu sieci, a lotniska z kontrolą albo ATIS mają zielony pierścień. Kliknięcie samolotu pokazuje typ, trasę, wysokość i prędkość, a kliknięcie lotniska częstotliwości i treść ATIS. Dane odświeżają się co minutę, bez konta.
 - Kod parowania telefonu jest jednorazowy: po udanym parowaniu program pokazuje nowy. Wcześniej sparowane telefony łączą się bez zmian.

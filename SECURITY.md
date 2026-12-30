@@ -39,7 +39,7 @@ Updates are downloaded over HTTPS and checked against the release's `SHA256SUMS.
 both platforms. The sums come from the same place as the files, so they detect damaged
 downloads, not a compromised release. On Android the system also checks the APK signature.
 The Windows installer is signed only when a certificate is configured in the release
-workflow; the 3.14.3 installer is unsigned.
+workflow; without one it is unsigned.
 
 ## Supported versions
 
