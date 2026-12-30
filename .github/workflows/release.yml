@@ -130,6 +130,22 @@ jobs:
           & $iscc "/DAppVersion=$env:APP_VERSION" installer/OpenTakeoff.iss
           if ($LASTEXITCODE -ne 0) { throw "Instalator nie powstał" }
 
+      # Program jest podpisany wyżej; bez podpisu samego instalatora ostrzeżenie SmartScreen by zostało.
+      - name: Podpis instalatora
+        shell: pwsh
+        env:
+          WIN_CERT: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WIN_CERT_PASS: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if (-not $env:WIN_CERT) { exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          $setup = Get-Item ../out/OpenTakeoff-Setup-*.exe
+          & $signtool.FullName sign /f $pfx /p $env:WIN_CERT_PASS /fd sha256 /tr http://timestamp.digicert.com /td sha256 /d "OpenTakeoff" $setup.FullName
+          if ($LASTEXITCODE -ne 0) { throw "Podpisywanie instalatora nie powiodło się" }
+          Remove-Item $pfx
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows
