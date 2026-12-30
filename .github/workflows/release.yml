@@ -187,4 +187,11 @@ jobs:
           test -f "dist/OpenTakeoff-Setup-$VERSION.exe" || { echo "::error::Brak instalatora Windows"; exit 1; }
           (cd dist && sha256sum OpenTakeoff-* > SHA256SUMS.txt)
           NOTES=$(git log -1 --pretty=format:'%s%n%n%b')
-          gh release create "$GITHUB_REF_NAME" dist/* --title "OpenTakeoff $VERSION" --notes "$NOTES" --verify-tag
+          # Tag można też założyć na stronie GitHuba (nowe wydanie oznaczone „pre-release”): wtedy wydanie już jest,
+          # więc dokładamy pliki i dopiero na końcu robimy z niego najnowsze – aktualizacje go wcześniej nie widzą.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "OpenTakeoff $VERSION" --notes "$NOTES" --prerelease=false --latest
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "OpenTakeoff $VERSION" --notes "$NOTES" --verify-tag
+          fi
