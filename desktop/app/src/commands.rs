@@ -331,12 +331,14 @@ pub(crate) fn cmd(ui: &AppWindow, id: &str, arg: &str) {
                 }
                 "revoke-all" => {
                     host.pairing.revoke_all();
+                    host.server.drop_revoked();
                     toast(tr("Wszystkie telefony unieważnione"));
                 }
                 "revoke" => {
                     for t in ids {
                         host.pairing.revoke(&t);
                     }
+                    host.server.drop_revoked();
                     toast(tr("Telefon unieważniony"));
                 }
                 "shot-delete" => {

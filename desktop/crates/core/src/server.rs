@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16, AtomicU32, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -33,6 +33,10 @@ pub const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 pub const MAX_COMMANDS_PER_SECOND: f64 = 50.0;
 pub const MAX_NAVDATA_IN_FLIGHT: usize = 4;
 const MAX_HTTP_BODY: usize = 64 * 1024 * 1024;
+/// Górny limit równoczesnych połączeń (telefony, drugie komputery, krótkie zapytania HTTP i strony OBS).
+/// Chroni przed wyczerpaniem wątków i pamięci przez zalew połączeń z sieci lokalnej; niesparowane
+/// gniazda i tak padają po [`HELLO_TIMEOUT`], więc limit bywa przekroczony tylko chwilowo.
+pub const MAX_CONNECTIONS: usize = 64;
 
 #[derive(Clone, Debug)]
 pub struct ClientInfo {
@@ -101,6 +105,8 @@ struct Inner {
     checklists: RwLock<Option<Arc<dyn ChecklistHandler>>>,
     stop: AtomicBool,
     port: AtomicU16,
+    /// Liczba obsługiwanych w tej chwili połączeń – ograniczana do [`MAX_CONNECTIONS`].
+    conns: AtomicUsize,
     log: LogFn,
     events: Mutex<Vec<ServerEvent>>,
 }
@@ -126,6 +132,7 @@ impl LinkServer {
                 checklists: RwLock::new(None),
                 stop: AtomicBool::new(false),
                 port: AtomicU16::new(0),
+                conns: AtomicUsize::new(0),
                 log,
                 events: Mutex::new(Vec::new()),
             }),
@@ -145,8 +152,21 @@ impl LinkServer {
                 }
                 match stream {
                     Ok(s) => {
+                        // Zbyt wiele połączeń naraz: zamknij od razu zamiast tworzyć kolejny wątek.
+                        // Zalew gniazd z sieci nie wyczerpie wtedy wątków ani pamięci.
+                        if inner.conns.load(Ordering::SeqCst) >= MAX_CONNECTIONS {
+                            let _ = s.shutdown(Shutdown::Both);
+                            continue;
+                        }
+                        inner.conns.fetch_add(1, Ordering::SeqCst);
                         let i = inner.clone();
-                        let _ = std::thread::Builder::new().name("link-conn".into()).spawn(move || handle(i, s));
+                        let spawned = std::thread::Builder::new().name("link-conn".into()).spawn(move || {
+                            let _guard = ConnGuard(&i);
+                            handle(i.clone(), s);
+                        });
+                        if spawned.is_err() {
+                            inner.conns.fetch_sub(1, Ordering::SeqCst);
+                        }
                     }
                     Err(e) => (inner.log)(trf!("Błąd przyjmowania połączenia: {e}")),
                 }
@@ -207,6 +227,17 @@ impl LinkServer {
     pub fn disconnect(&self, id: &str) {
         if let Some(s) = self.inner.sessions.lock().iter().find(|s| s.id == id) {
             s.closed.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// Rozłącza wszystkie otwarte sesje, których token przestał być ważny (po unieważnieniu parowania).
+    /// Bez tego unieważnienie nie odcinało już połączonego telefonu – sterował dalej aż sam się rozłączył.
+    pub fn drop_revoked(&self) {
+        for s in self.inner.sessions.lock().iter() {
+            let revoked = s.token.lock().as_deref().is_some_and(|t| !self.inner.pairing.is_valid_token(t));
+            if revoked {
+                s.closed.store(true, Ordering::SeqCst);
+            }
         }
     }
 
@@ -280,6 +311,15 @@ fn read_head(stream: &mut TcpStream) -> Option<Request> {
     let path = first.next()?.to_string();
     let headers = lines.filter_map(|l| l.split_once(':')).map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string())).collect();
     Some(Request { method, path, headers, rest: buf[end + 4..].to_vec() })
+}
+
+/// Zmniejsza licznik połączeń, gdy wątek obsługi kończy pracę (także przy panice).
+struct ConnGuard<'a>(&'a Arc<Inner>);
+
+impl Drop for ConnGuard<'_> {
+    fn drop(&mut self) {
+        self.0.conns.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 fn handle(inner: Arc<Inner>, mut stream: TcpStream) {
@@ -816,6 +856,33 @@ mod tests {
         assert_eq!(next(&mut ws, "pong")["t"], 5);
         assert_eq!(srv.clients().len(), 1);
         assert_eq!(srv.clients()[0].name, "Test");
+        srv.stop();
+    }
+
+    #[test]
+    fn revoke_disconnects_live_session() {
+        let (srv, pairing, port) = server();
+        let mut ws = connect(port);
+        let hello = format!(r#"{{"v":1,"type":"hello","id":"1","code":"{}","client":{{"name":"Test"}}}}"#, pairing.code());
+        ws.send(Message::Text(hello)).unwrap();
+        next(&mut ws, "hello_ok");
+        // Komenda działa, dopóki telefon jest sparowany.
+        ws.send(Message::Text(r#"{"v":1,"type":"command","id":"c1","name":"AP_MASTER"}"#.into())).unwrap();
+        assert_eq!(next(&mut ws, "ack")["id"], "c1");
+        assert_eq!(srv.clients().len(), 1);
+
+        // Unieważnienie musi odciąć już otwarte połączenie, nie tylko przyszłe parowania.
+        pairing.revoke_all();
+        srv.drop_revoked();
+        let mut gone = false;
+        for _ in 0..40 {
+            if srv.clients().is_empty() {
+                gone = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(gone, "sesja unieważnionego telefonu nadal otwarta");
         srv.stop();
     }
 

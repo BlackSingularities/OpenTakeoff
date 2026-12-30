@@ -71,7 +71,22 @@ pub struct ImportResult {
 }
 
 fn read_archive(p: &Path) -> Vec<Arc<FlightLog>> {
-    std::fs::read(p).ok().and_then(|b| archive::decode(&b).ok()).unwrap_or_default().into_iter().map(Arc::new).collect()
+    // Brak pliku (pierwsze uruchomienie) to nie błąd; uszkodzona treść – owszem.
+    let Ok(bytes) = std::fs::read(p) else { return Vec::new() };
+    match archive::decode(&bytes) {
+        Ok(flights) => flights.into_iter().map(Arc::new).collect(),
+        Err(e) => {
+            // Nie zaczynaj z pustym dziennikiem: inaczej następny zapis nadpisałby uszkodzony (lecz wciąż
+            // możliwy do odzyskania) plik. Odkładamy go pod inną nazwą i ostrzegamy w logu.
+            let backup = p.with_extension(format!("corrupt-{}", crate::source::unix_ms()));
+            if std::fs::rename(p, &backup).is_ok() {
+                crate::log::error(&format!("Dziennik {}: nie udało się wczytać ({e}); zachowano kopię {}", p.display(), backup.display()));
+            } else {
+                crate::log::error(&format!("Dziennik {}: nie udało się wczytać ({e})", p.display()));
+            }
+            Vec::new()
+        }
+    }
 }
 
 impl LogbookStore {
@@ -430,6 +445,30 @@ mod tests {
         assert_eq!(s.len(), 2);
         assert_eq!(s.meta("a").notes, "test");
         assert_eq!(s.meta("a").source, "pc");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn corrupt_logbook_is_preserved_not_overwritten() {
+        let dir = temp();
+        // Poprawne archiwum dwóch lotów, potem ucięte (jak przy przerwanym zapisie / uszkodzeniu dysku).
+        let good = archive::encode(&[flight("a", 1000, 400_000), flight("b", 500_000, 900_000)]);
+        let truncated = &good[..good.len() - 20];
+        std::fs::write(dir.join("flights.oab"), truncated).unwrap();
+
+        let s = LogbookStore::open(dir.clone());
+        assert_eq!(s.len(), 0, "uszkodzony plik nie udaje pustego dziennika");
+        // Oryginał odłożony pod nazwą .corrupt-*, a nie zostawiony pod flights.oab do nadpisania.
+        assert!(!dir.join("flights.oab").exists());
+        let backups: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().starts_with("flights.corrupt-")).collect();
+        assert_eq!(backups.len(), 1, "uszkodzony dziennik zachowany");
+        assert_eq!(std::fs::read(backups[0].path()).unwrap(), truncated, "treść nietknięta");
+
+        // Nowy zapis tworzy świeży flights.oab, nie niszcząc kopii uszkodzonego pliku.
+        s.put(flight("c", 1_000_000, 2_000_000), "pc");
+        s.save_now();
+        assert_eq!(archive::decode(&std::fs::read(dir.join("flights.oab")).unwrap()).unwrap().len(), 1);
+        assert!(backups[0].path().exists());
         let _ = std::fs::remove_dir_all(dir);
     }
 
