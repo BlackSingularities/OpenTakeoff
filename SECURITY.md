@@ -10,8 +10,8 @@ issue for undisclosed vulnerabilities.
 If GitHub private vulnerability reporting is enabled for this repository, you may
 also use *Security → Report a vulnerability*.
 
-Expect an acknowledgement within a few days. Fixes ship in the regular release
-channel (a `vX.Y.Z` tag builds the Android APK and the Windows installer).
+Fixes ship in the regular release channel (a `vX.Y.Z` tag builds the Android APK and
+the Windows installer).
 
 ## Scope and threat model
 
@@ -23,17 +23,23 @@ no server operated by the project beyond the update/feedback endpoint on
 The most security-relevant component is the **Link server** (Windows app, TCP 47810
 + UDP 47811) that phones connect to over the LAN:
 
-- Phones pair with a 6-digit code shown in the app, then reuse a 24-byte random token.
-- The server binds to the local network; treat anyone on the same Wi-Fi as potentially
-  able to reach it. Pairing is rate-limited per IP and globally; unpaired peers cannot
+- Phones pair with a one-time 6-digit code shown in the app, then reuse a random
+  24-byte token. The code changes after every successful pairing.
+- The server listens on all interfaces; assume anyone on the same network can reach it.
+  Traffic, including the token, is **not encrypted**, so use it on networks you trust.
+- Five failures block an address for 60 s. Thirty wrong codes in a minute from any
+  addresses block pairing by code for 60 s and replace the code. Unpaired peers cannot
   send commands.
-- The WebSocket endpoint rejects browser-origin connections (no `Origin` header is sent
-  by the real apps) to reduce DNS-rebinding/CSRF risk from a web page on the same LAN.
-- Use "Unieważnij sparowania" (revoke) to drop a lost or untrusted device; this now
-  disconnects any live session for that device immediately.
+- At most 64 connections at once, 16 from one address.
+- WebSocket connections carrying an `Origin` header (web pages) are rejected; the real
+  apps do not send one.
+- Revoking a device ("Unieważnij") also closes its live session.
 
-Updates are delivered over HTTPS and verified: the Windows installer against
-`SHA256SUMS.txt`, and the Android APK by the system installer's signature check.
+Updates are downloaded over HTTPS and checked against the release's `SHA256SUMS.txt` on
+both platforms. The sums come from the same place as the files, so they detect damaged
+downloads, not a compromised release. On Android the system also checks the APK signature.
+The Windows installer is signed only when a certificate is configured in the release
+workflow; the 3.14.3 installer is unsigned.
 
 ## Supported versions
 

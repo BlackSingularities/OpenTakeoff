@@ -34,6 +34,16 @@ class FlightArchiveTest {
     }
 
     @Test
+    fun rejectsDecompressionBomb() {
+        val packed = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(packed).use { gz ->
+            val block = ByteArray(1024 * 1024) { ' '.code.toByte() }
+            repeat(FlightArchive.MAX_DECODED / block.size + 1) { gz.write(block) }
+        }
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) { FlightArchive.decode(packed.toByteArray()) }
+    }
+
+    @Test
     fun hourAtOneHertzIsSmall() {
         val bytes = FlightArchive.encode(listOf(hourFlight())).size
         println("1 h @ 1 Hz: $bytes B")

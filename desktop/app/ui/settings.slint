@@ -1,7 +1,7 @@
 // Karta Ustawienia: wygląd, język, jednostki, zapis lotów, synchronizacja, uruchamianie z Windows,
 // dane programu, aktualizacje, zgłoszenia i informacje o programie.
 
-import { ScrollView } from "std-widgets.slint";
+import { ScrollView, AboutSlint } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { App } from "state.slint";
@@ -396,12 +396,12 @@ component SettingsRight inherits VerticalLayout {
             color: Theme.text-faint;
             wrap: word-wrap;
         }
-        // Wymagane podziękowanie licencji royalty-free Slint (zob. THIRD-PARTY-NOTICES.md).
-        AText {
-            text: "Made with Slint";
-            font-family: Theme.font;
-            font-size: Theme.fs-small;
-            color: Theme.text-faint;
+        // Widżet wymagany przez licencję royalty-free Slint (p. 2a) – sam napis nie wystarcza.
+        HorizontalLayout {
+            alignment: start;
+            AboutSlint {
+                width: 160px;
+            }
         }
     }
 }

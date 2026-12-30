@@ -1,3 +1,14 @@
+## Nieopublikowane
+
+- Windows i Android: ruch VATSIM i IVAO na mapie. Włącza się w warstwach mapy (na Windows przycisk w grupie „Pogoda”). Widać samoloty z obu sieci, a lotniska z kontrolą albo ATIS mają zielony pierścień. Kliknięcie samolotu pokazuje typ, trasę, wysokość i prędkość, a kliknięcie lotniska częstotliwości i treść ATIS. Dane odświeżają się co minutę, bez konta.
+- Kod parowania telefonu jest jednorazowy: po udanym parowaniu program pokazuje nowy. Wcześniej sparowane telefony łączą się bez zmian.
+- Unieważnienie telefonu od razu go rozłącza. Dotąd połączony telefon mógł sterować dalej.
+- Serwer telefonów ogranicza liczbę połączeń i prób parowania oraz nie przyjmuje połączeń ze stron WWW.
+- Windows i Android: uszkodzony plik dziennika nie jest już nadpisywany pustym. Program odkłada go obok z dopiskiem „corrupt”, żeby dało się odzyskać loty.
+- Android: pobrana aktualizacja jest sprawdzana sumą SHA-256, tak jak na Windows.
+- Android: tokeny parowania nie trafiają do kopii zapasowej telefonu.
+- Licencja projektu: Apache 2.0.
+
 ## 3.14.3
 
 - Android: aplikacja nie zamyka się już, gdy pogody lotniska nie da się pobrać, np. przy lotnisku bez kodu ICAO (PL-0244) albo bez internetu.

@@ -27,9 +27,11 @@ data class UpdateInfo(
     val versionCode: Int,
     val notes: String,
     val apkUrl: String,
+    /** Nazwa pliku APK w wydaniu — pod nią jest jego suma w SHA256SUMS.txt. */
+    val apkName: String,
     val sizeBytes: Long,
     val pageUrl: String,
-    /** Adres SHA256SUMS.txt z wydania (null – starsze wydanie bez sum). */
+    /** Adres SHA256SUMS.txt z wydania. */
     val sha256Url: String? = null,
 )
 
@@ -60,26 +62,27 @@ object Updater {
             versionCode = code,
             notes = "",
             apkUrl = url(apk) ?: return null,
+            apkName = name(apk),
             sizeBytes = (apk["size"] as? JsonPrimitive)?.longOrNull ?: 0L,
             pageUrl = "",
-            sha256Url = assets?.firstOrNull { name(it).equals("SHA256SUMS.txt", ignoreCase = true) }?.let(::url),
+            sha256Url = assets.firstOrNull { name(it).equals("SHA256SUMS.txt", ignoreCase = true) }?.let(::url),
         )
     }
+
+    /** Suma pliku z treści SHA256SUMS.txt („<64 znaki hex>  <nazwa>”) albo null, gdy go tam nie ma. */
+    internal fun expectedSha256(sums: String, fileName: String): String? = sums.lineSequence()
+        .map { it.trim().split(Regex("\\s+"), limit = 2) }
+        .firstOrNull { it.size == 2 && it[1].removePrefix("*") == fileName }
+        ?.first()?.lowercase()?.takeIf { h -> h.length == 64 && h.all { it in '0'..'9' || it in 'a'..'f' } }
 
     /** Pobiera APK do cache aplikacji, raportując postęp 0..1. */
     suspend fun download(context: Context, info: UpdateInfo, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val target = File(dir, "OpenTakeoff-${info.versionName}.apk")
-        // Oczekiwana suma SHA-256 z SHA256SUMS.txt wydania (gdy jest). Przy starszym wydaniu bez sum
-        // integralność i tak chroni podpis APK sprawdzany przez instalator systemu.
-        val expected = info.sha256Url?.let { url ->
-            runCatching {
-                Http.get(url).lineSequence()
-                    .firstOrNull { it.trimEnd().endsWith(target.name) }
-                    ?.trim()?.substringBefore(' ')?.lowercase()
-            }.getOrNull()
-        }
+        // Suma SHA-256 z SHA256SUMS.txt wydania, jak w wersji na Windows: bez niej nic nie instalujemy
+        val expected = info.sha256Url?.let { url -> expectedSha256(Http.get(url), info.apkName) }
+            ?: throw IOException(loc("updater.checksum_missing"))
         val req = Request.Builder().url(info.apkUrl).build()
         val digest = MessageDigest.getInstance("SHA-256")
         Http.client.newCall(req).execute().use { resp ->
@@ -101,12 +104,10 @@ object Updater {
                 }
             }
         }
-        if (expected != null) {
-            val actual = digest.digest().joinToString("") { "%02x".format(it) }
-            if (actual != expected) {
-                target.delete()
-                throw IOException(loc("updater.checksum_mismatch"))
-            }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        if (actual != expected) {
+            target.delete()
+            throw IOException(loc("updater.checksum_mismatch"))
         }
         target
     }

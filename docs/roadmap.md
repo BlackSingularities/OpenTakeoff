@@ -25,8 +25,8 @@ Stan na grudzień 2026 (wersja 3.14.3). Szczegóły każdego wydania są w [CHAN
 Kolejność to propozycja – priorytety ustala autor.
 
 ### Najbliżej
-1. **Ruch VATSIM/IVAO.** Samoloty w pobliżu na mapie i ND; stacje ATC z częstotliwościami, ATIS
-   w briefingu (publiczne dane, bez kont).
+1. **Ruch VATSIM/IVAO na ND i ATIS w briefingu.** Warstwa na mapie z samolotami, kontrolerami
+   i ATIS jest na Windows i Androidzie.
 2. **Zapowiedzi „V1”, „Rotate” i „Minimums”** (wysokości, „Retard” i ostrzeżenia – zrobione w 3.14.0).
 
 ### Checklisty
@@ -55,4 +55,4 @@ Kolejność to propozycja – priorytety ustala autor.
 
 Tag `vX.Y.Z` uruchamia [release.yml](../.github/workflows/release.yml): testy, APK, instalator Windows
 i wydanie na GitHubie. Ręczne sprawdzenie kompilacji wersji na Windows na dowolnej gałęzi:
-workflow „Sprawdzenie (Windows)” ([check.yml](../.github/workflows/check.yml)).
+workflow „Sprawdzenie” ([check.yml](../.github/workflows/check.yml)).

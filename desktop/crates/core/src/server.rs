@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16, AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -37,6 +37,8 @@ const MAX_HTTP_BODY: usize = 64 * 1024 * 1024;
 /// Chroni przed wyczerpaniem wątków i pamięci przez zalew połączeń z sieci lokalnej; niesparowane
 /// gniazda i tak padają po [`HELLO_TIMEOUT`], więc limit bywa przekroczony tylko chwilowo.
 pub const MAX_CONNECTIONS: usize = 64;
+/// Limit z jednego adresu: jedno urządzenie nie zajmie wszystkich miejsc i nie odetnie pozostałych telefonów.
+pub const MAX_CONNECTIONS_PER_IP: usize = 16;
 
 #[derive(Clone, Debug)]
 pub struct ClientInfo {
@@ -105,8 +107,8 @@ struct Inner {
     checklists: RwLock<Option<Arc<dyn ChecklistHandler>>>,
     stop: AtomicBool,
     port: AtomicU16,
-    /// Liczba obsługiwanych w tej chwili połączeń – ograniczana do [`MAX_CONNECTIONS`].
-    conns: AtomicUsize,
+    /// Obsługiwane w tej chwili połączenia wg adresu – patrz [`MAX_CONNECTIONS`] i [`MAX_CONNECTIONS_PER_IP`].
+    conns: Mutex<HashMap<String, usize>>,
     log: LogFn,
     events: Mutex<Vec<ServerEvent>>,
 }
@@ -132,7 +134,7 @@ impl LinkServer {
                 checklists: RwLock::new(None),
                 stop: AtomicBool::new(false),
                 port: AtomicU16::new(0),
-                conns: AtomicUsize::new(0),
+                conns: Mutex::new(HashMap::new()),
                 log,
                 events: Mutex::new(Vec::new()),
             }),
@@ -154,19 +156,15 @@ impl LinkServer {
                     Ok(s) => {
                         // Zbyt wiele połączeń naraz: zamknij od razu zamiast tworzyć kolejny wątek.
                         // Zalew gniazd z sieci nie wyczerpie wtedy wątków ani pamięci.
-                        if inner.conns.load(Ordering::SeqCst) >= MAX_CONNECTIONS {
+                        let Some(guard) = ConnGuard::acquire(&inner, peer_ip(&s)) else {
                             let _ = s.shutdown(Shutdown::Both);
                             continue;
-                        }
-                        inner.conns.fetch_add(1, Ordering::SeqCst);
+                        };
                         let i = inner.clone();
-                        let spawned = std::thread::Builder::new().name("link-conn".into()).spawn(move || {
-                            let _guard = ConnGuard(&i);
-                            handle(i.clone(), s);
+                        // Gdy wątek nie powstanie, zamknięcie przepada razem z `guard` i miejsce wraca.
+                        let _ = std::thread::Builder::new().name("link-conn".into()).spawn(move || {
+                            handle(i, s, &guard.ip);
                         });
-                        if spawned.is_err() {
-                            inner.conns.fetch_sub(1, Ordering::SeqCst);
-                        }
                     }
                     Err(e) => (inner.log)(trf!("Błąd przyjmowania połączenia: {e}")),
                 }
@@ -313,17 +311,41 @@ fn read_head(stream: &mut TcpStream) -> Option<Request> {
     Some(Request { method, path, headers, rest: buf[end + 4..].to_vec() })
 }
 
-/// Zmniejsza licznik połączeń, gdy wątek obsługi kończy pracę (także przy panice).
-struct ConnGuard<'a>(&'a Arc<Inner>);
+fn peer_ip(stream: &TcpStream) -> String {
+    stream.peer_addr().map(|a| a.ip().to_canonical().to_string()).unwrap_or_else(|_| "?".into())
+}
 
-impl Drop for ConnGuard<'_> {
-    fn drop(&mut self) {
-        self.0.conns.fetch_sub(1, Ordering::SeqCst);
+/// Zajęte miejsce na połączenie; zwalnia się samo, gdy wątek obsługi kończy pracę (także przy panice).
+struct ConnGuard {
+    inner: Arc<Inner>,
+    ip: String,
+}
+
+impl ConnGuard {
+    fn acquire(inner: &Arc<Inner>, ip: String) -> Option<Self> {
+        let mut c = inner.conns.lock();
+        if c.values().sum::<usize>() >= MAX_CONNECTIONS || c.get(&ip).copied().unwrap_or(0) >= MAX_CONNECTIONS_PER_IP {
+            return None;
+        }
+        *c.entry(ip.clone()).or_insert(0) += 1;
+        drop(c);
+        Some(Self { inner: inner.clone(), ip })
     }
 }
 
-fn handle(inner: Arc<Inner>, mut stream: TcpStream) {
-    let ip = stream.peer_addr().map(|a| a.ip().to_canonical().to_string()).unwrap_or_else(|_| "?".into());
+impl Drop for ConnGuard {
+    fn drop(&mut self) {
+        let mut c = self.inner.conns.lock();
+        if let Some(n) = c.get_mut(&self.ip) {
+            *n -= 1;
+            if *n == 0 {
+                c.remove(&self.ip);
+            }
+        }
+    }
+}
+
+fn handle(inner: Arc<Inner>, mut stream: TcpStream, ip: &str) {
     let _ = stream.set_nodelay(true);
     let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
     let Some(req) = read_head(&mut stream) else { return };
@@ -349,9 +371,9 @@ fn handle(inner: Arc<Inner>, mut stream: TcpStream) {
         if stream.write_all(resp.as_bytes()).is_err() {
             return;
         }
-        websocket(inner, stream, req.rest, ip);
+        websocket(inner, stream, req.rest, ip.to_string());
     } else {
-        http(&inner, stream, req, &ip);
+        http(&inner, stream, req, ip);
     }
 }
 
@@ -891,6 +913,29 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         assert!(gone, "sesja unieważnionego telefonu nadal otwarta");
+        srv.stop();
+    }
+
+    #[test]
+    fn one_address_cannot_take_all_slots() {
+        let (srv, _p, port) = server();
+        let idle: Vec<TcpStream> = (0..MAX_CONNECTIONS_PER_IP).map(|_| TcpStream::connect(("127.0.0.1", port)).unwrap()).collect();
+        let wait = |want: usize| {
+            let end = Instant::now() + Duration::from_secs(3);
+            while Instant::now() < end && srv.inner.conns.lock().values().sum::<usize>() != want {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            assert_eq!(srv.inner.conns.lock().values().sum::<usize>(), want);
+        };
+        wait(MAX_CONNECTIONS_PER_IP);
+        // Nadmiarowe połączenie jest od razu zamykane.
+        let mut extra = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        extra.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        assert!(matches!(extra.read(&mut [0u8; 8]), Ok(0) | Err(_)));
+        // Inny adres nadal ma miejsce, a zwolnione wraca do puli.
+        assert!(ConnGuard::acquire(&srv.inner, "10.0.0.9".into()).is_some());
+        drop(idle);
+        wait(0);
         srv.stop();
     }
 

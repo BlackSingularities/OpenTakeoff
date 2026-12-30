@@ -298,6 +298,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val taxiMode: Boolean = true,
         /** Pierścienie 5, 10 i 20 NM wokół samolotu. */
         val showRings: Boolean = false,
+        /** Ruch i kontrolerzy VATSIM/IVAO; domyślnie wyłączone, bo dane obu sieci to kilka MB na minutę. */
+        val showTraffic: Boolean = false,
         /** Karta trasy kołowania. */
         val taxiOpen: Boolean = false,
         val taxiText: String = "",
@@ -722,6 +724,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (north - south > 25 || east - west > 40) return@launch
             runCatching { WeatherApi.metarsInBox(south, west, north, east) }.onSuccess { _mapMetars.value = it }
             if (_mapSigmets.value.isEmpty()) runCatching { WeatherApi.sigmets() }.onSuccess { _mapSigmets.value = it }
+        }
+    }
+
+    private val _traffic = MutableStateFlow(com.freemetar.app.data.NetTraffic())
+    val traffic = _traffic.asStateFlow()
+
+    /** Lotniska z obsadzoną kontrolą albo ATIS: (lotnisko, stanowiska od ATIS do zbliżania). */
+    fun staffedAirports(t: com.freemetar.app.data.NetTraffic): List<Pair<Airport, List<com.freemetar.app.data.NetStation>>> =
+        t.stations.groupBy { it.airport!! }.mapNotNull { (id, list) -> db.airport(id)?.let { a -> a to list.sortedBy { it.order } } }
+
+    /** Odświeża ruch co minutę, dopóki trwa wywołujący (mapa widoczna, warstwa włączona). Dane starsze niż 5 minut znikają. */
+    suspend fun pollTraffic() {
+        var loadedAt = 0L
+        while (true) {
+            try {
+                _traffic.value = com.freemetar.app.data.OnlineTraffic.fetch()
+                loadedAt = System.currentTimeMillis()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (System.currentTimeMillis() - loadedAt > 5 * 60_000) _traffic.value = com.freemetar.app.data.NetTraffic()
+            }
+            delay(60_000)
         }
     }
 

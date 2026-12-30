@@ -58,17 +58,21 @@ jobs:
       - name: Kompilacja i testy
         run: gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --continue
 
-  # Audyt podatności zależności Rust (RUSTSEC). Doradczy – nie blokuje, bo wychwytuje też
-  # biblioteki „unmaintained" i tranzytywne alerty linuksowe spoza wydania Windows.
+  # Znane podatności bibliotek Rust (RUSTSEC). Podatność przerywa zadanie; biblioteki „unmaintained” i wycofane
+  # wersje są tylko wypisywane.
   audit:
     runs-on: ubuntu-latest
-    continue-on-error: true
     defaults:
       run:
         working-directory: desktop
+    env:
+      # rust-toolchain.toml wskazuje kompilator dla Windows, którego nie ma na Linuksie
+      RUSTUP_TOOLCHAIN: stable
     steps:
       - uses: actions/checkout@v7
+
       - name: cargo-audit
         run: |
+          rustup toolchain install stable --profile minimal
           cargo install cargo-audit --locked
           cargo audit

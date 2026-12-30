@@ -8,7 +8,7 @@ below. This summary is informational; each component's own licence text governs.
 
 | Component | Where | Licence |
 |---|---|---|
-| [Slint](https://slint.dev/) (Windows UI toolkit) | `desktop/` | GPLv3 / Royalty-free / commercial — see note below |
+| [Slint](https://slint.dev/) (Windows UI toolkit) | `desktop/` | Slint Royalty-free License 2.0 (one of the three licences Slint is offered under) |
 | [MapLibre GL Native (Android)](https://github.com/maplibre/maplibre-native) | `app/` | BSD-2-Clause |
 | [Jetpack Compose, AndroidX, Kotlin stdlib/coroutines/serialization](https://developer.android.com/) | `app/` | Apache-2.0 |
 | [OkHttp](https://square.github.io/okhttp/) | `app/` | Apache-2.0 |
@@ -17,11 +17,9 @@ below. This summary is informational; each component's own licence text governs.
 
 ### Slint attribution
 
-Slint is used under its royalty-free desktop-application licence, which requires
-the acknowledgement **"Made with Slint"** in the product. OpenTakeoff shows it in
-Settings → About. If the project is instead distributed under Slint's GPLv3 option,
-the combined work's source is available in this repository. Confirm the chosen Slint
-licence track before each public release: https://slint.dev/terms-and-conditions
+The royalty-free licence allows distribution as part of a desktop application when the
+`AboutSlint` widget is displayed in the "About" screen (section 2a). It is in
+Settings → About (`desktop/app/ui/settings.slint`); do not remove it.
 
 ## Fonts
 
@@ -45,6 +43,7 @@ licence track before each public release: https://slint.dev/terms-and-conditions
 | Winds/temperatures aloft, elevation | Open-Meteo | CC BY 4.0 |
 | Base map tiles and buildings | OpenFreeMap / Esri / OpenStreetMap | ODbL / Esri terms |
 | Precipitation radar | RainViewer | RainViewer terms |
+| Online traffic, controllers, ATIS | VATSIM data feed, IVAO Whazzup | terms of each network; for flight simulation only |
 | Charts (USA) | FAA d-TPP | public domain |
 
 Map tile providers (Esri, OpenStreetMap, OpenFreeMap, RainViewer) require their

@@ -109,7 +109,6 @@ impl Shared {
         self.pending.lock().remove(&id);
         res
     }
-
 }
 
 pub struct RemoteSource {

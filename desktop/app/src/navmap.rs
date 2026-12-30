@@ -14,6 +14,7 @@ use std::cell::RefCell;
 use std::time::Instant;
 
 use opentakeoff_core::aero::layout::{self, AreaKind, LineKind, SpotKind};
+use opentakeoff_core::aero::traffic::{Network, Pilot, Station, Traffic};
 use opentakeoff_core::aero::{airports, navaids};
 use opentakeoff_core::lang::tr;
 use opentakeoff_core::navdata::math::{bearing_deg, distance_nm};
@@ -26,6 +27,10 @@ use crate::avionics::gfx::{alpha, Align, Canvas};
 use crate::map::{self, Overlay, Point, Style, Track, View};
 use crate::settings::*;
 use crate::*;
+
+const VATSIM_COLOR: u32 = 0xFF35B8E0;
+const IVAO_COLOR: u32 = 0xFFFF9F45;
+const ATC_COLOR: u32 = 0xFF3FD08A;
 
 #[derive(Clone, Debug)]
 struct RefPt {
@@ -462,6 +467,26 @@ fn snap_info(v: &View, x: f64, y: f64) -> Option<Vec<(String, String)>> {
             (tr("Od samolotu").to_string(), format!("{}° · {:.1} NM", deg3(bearing_deg(s.position.lat, s.position.lon, la, lo) - var), distance_nm(s.position.lat, s.position.lon, la, lo)))
         })
     };
+    if let Some(t) = crate::wxmap::traffic().filter(|_| layers() & NAV_TRAFFIC != 0) {
+        let near = t.pilots.iter().map(|p| (distance_nm(lat, lon, p.lat, p.lon), p)).filter(|(d, _)| *d < radius).min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, p)) = near {
+            return Some(pilot_rows(p, rel(p.lat, p.lon)));
+        }
+        // Lotnisko z kontrolerem: częstotliwości i ATIS zamiast samej depeszy
+        if let Some((_, a)) = airports::db().as_ref().and_then(|db| {
+            db.within(lat, lon, radius, false).into_iter().map(|(d, a)| (d, a.clone())).find(|(_, a)| !stations_at(&t, &a.ident).is_empty())
+        }) {
+            let mut v = vec![(tr("Lotnisko").to_string(), format!("{} · {}", a.ident, a.name))];
+            v.extend(rel(a.lat, a.lon));
+            for st in stations_at(&t, &a.ident) {
+                v.push((format!("{} · {}", st.position, st.network.name()), format!("{:.3} · {}", st.freq_mhz, st.callsign)));
+                if !st.atis.is_empty() {
+                    v.push((format!("ATIS {}", st.atis_code).trim().to_string(), st.atis.clone()));
+                }
+            }
+            return Some(v);
+        }
+    }
     if layers() & NAV_METAR != 0 {
         let list = crate::wxmap::metars();
         let near = list.iter().filter_map(|m| Some((distance_nm(lat, lon, m.lat?, m.lon?), m))).filter(|(d, _)| *d < radius).min_by(|a, b| a.0.total_cmp(&b.0));
@@ -515,6 +540,38 @@ fn snap_info(v: &View, x: f64, y: f64) -> Option<Vec<(String, String)>> {
         v.push(r);
     }
     Some(v)
+}
+
+/// Stanowiska kontroli obsadzone teraz na lotnisku, od ATIS do zbliżania.
+fn stations_at<'a>(t: &'a Traffic, ident: &str) -> Vec<&'a Station> {
+    let mut v: Vec<&Station> = t.stations.iter().filter(|s| s.at_airport() && s.airport_idents().iter().any(|i| i == ident)).collect();
+    v.sort_by_key(|s| s.order());
+    v
+}
+
+fn flight_level(alt_ft: i32) -> String {
+    if alt_ft >= 10_000 {
+        format!("FL{:03}", (alt_ft + 50) / 100)
+    } else {
+        format!("{} ft", (alt_ft + 50).div_euclid(100) * 100)
+    }
+}
+
+/// Samolot z sieci VATSIM albo IVAO w panelu bocznym.
+fn pilot_rows(p: &Pilot, rel: Option<(String, String)>) -> Vec<(String, String)> {
+    let mut v = vec![(tr("Samolot").to_string(), format!("{} · {}", p.callsign, p.network.name()))];
+    if !p.aircraft.is_empty() {
+        v.push((tr("Typ").to_string(), p.aircraft.clone()));
+    }
+    if !p.dep.is_empty() || !p.arr.is_empty() {
+        let or = |s: &str| if s.is_empty() { "—".to_string() } else { s.to_string() };
+        v.push((tr("Trasa").to_string(), format!("{} → {}", or(&p.dep), or(&p.arr))));
+    }
+    v.push((tr("Wysokość").to_string(), flight_level(p.alt_ft)));
+    v.push((tr("Prędkość").to_string(), format!("{} kt GS", p.gs_kt)));
+    v.push((tr("Kurs").to_string(), format!("{}° T", deg3(p.hdg))));
+    v.extend(rel);
+    v
 }
 
 /// Depesza stacji w panelu bocznym: kategoria, wiatr, widzialność, chmury, temperatura, QNH i pełny tekst.
@@ -585,6 +642,13 @@ fn wx_status(lay: u32) -> String {
             trf!("METAR: {n} stacji", n = n)
         });
     }
+    if lay & NAV_TRAFFIC != 0 {
+        parts.push(match crate::wxmap::traffic() {
+            Some(t) => trf!("VATSIM/IVAO: {n} samolotów", n = t.pilots.len()),
+            None if crate::wxmap::traffic_busy() => tr("VATSIM/IVAO: pobieranie…").to_string(),
+            None => tr("VATSIM/IVAO niedostępne").to_string(),
+        });
+    }
     parts.join(" · ")
 }
 
@@ -605,6 +669,7 @@ pub fn cmd(id: &str, arg: &str) -> bool {
         "rwy" => NAV_RWY,
         "radar" => NAV_RADAR,
         "metar" => NAV_METAR,
+        "traffic" => NAV_TRAFFIC,
         "range" => NAV_RANGE,
         "appr" => NAV_APPR,
         "night" => NAV_NIGHT,
@@ -802,6 +867,9 @@ pub fn render(force: bool) {
     });
     app.set_map_nav_scale(ss(scale_txt));
     let mut attribution = if lay & NAV_RADAR != 0 { format!("{} · RainViewer", st_style.attribution()) } else { st_style.attribution().to_string() };
+    if lay & NAV_TRAFFIC != 0 {
+        attribution.push_str(" · VATSIM · IVAO");
+    }
     // Mapy lotnisk pochodzą z OpenStreetMap (licencja ODbL wymaga podpisu)
     if lay & NAV_LAYOUT_OFF == 0 && NAV.with(|n| n.borrow().view.zoom >= 12.0) && !layout::all().is_empty() && !attribution.contains("OpenStreetMap") {
         attribution.push_str(" · © OpenStreetMap");
@@ -1114,6 +1182,52 @@ fn render_map(snap: &Option<FlightState>, track: &[crate::host::LivePoint], styl
                     _ => String::new(),
                 };
                 labels.push((x / s + 9.0, y / s - 8.0, format!("{} {}", m.station, wind).trim().to_string(), 1));
+            }
+        }
+    }
+
+    // ---------- VATSIM/IVAO: kontrolerzy przy lotniskach i samoloty ----------
+    if lay & NAV_TRAFFIC != 0 {
+        crate::wxmap::ensure_traffic();
+        if let Some(t) = crate::wxmap::traffic() {
+            let on_screen = |x: f32, y: f32| x > -20.0 * s && y > -20.0 * s && x < wpx + 20.0 * s && y < hpx + 20.0 * s;
+            if v.zoom > 5.0 {
+                if let Some(db) = airports::db() {
+                    let mut by_apt: std::collections::BTreeMap<String, (f64, f64, Vec<&Station>)> = Default::default();
+                    for st in t.stations.iter().filter(|st| st.at_airport()) {
+                        if let Some(a) = st.airport_idents().iter().find_map(|i| db.get(i)) {
+                            by_apt.entry(a.ident.clone()).or_insert_with(|| (a.lat, a.lon, Vec::new())).2.push(st);
+                        }
+                    }
+                    for (la, lo, mut list) in by_apt.into_values() {
+                        let (x, y) = to(la, lo);
+                        if !on_screen(x, y) {
+                            continue;
+                        }
+                        c.circle(x, y, 10.0 * s, halo, 4.0 * s);
+                        c.circle(x, y, 10.0 * s, ATC_COLOR, 2.0 * s);
+                        if v.zoom > 6.5 {
+                            list.sort_by_key(|st| st.order());
+                            let mut names: Vec<&str> = list.iter().map(|st| st.position.as_str()).collect();
+                            names.dedup();
+                            c.text_halo(&names.join(" "), x, y + 22.0 * s, 10.0 * s, ATC_COLOR, halo, Align::Center, true);
+                        }
+                    }
+                }
+            }
+            for p in t.pilots.iter() {
+                let (x, y) = to(p.lat, p.lon);
+                if !on_screen(x, y) {
+                    continue;
+                }
+                let r = if v.zoom > 6.5 { 8.0 } else { 5.0 } * s;
+                let dir = (v.screen_deg(p.hdg) as f32).to_radians();
+                let at = |a: f32, k: f32| (x + (dir + a).sin() * r * k, y - (dir + a).cos() * r * k);
+                let ((nx, ny), (rx, ry), (tx, ty), (lx, ly)) = (at(0.0, 1.0), at(2.5, 1.0), at(std::f32::consts::PI, 0.45), at(-2.5, 1.0));
+                c.poly(if p.network == Network::Vatsim { VATSIM_COLOR } else { IVAO_COLOR }, halo, 1.2 * s, &[nx, ny, rx, ry, tx, ty, lx, ly]);
+                if v.zoom > 7.5 {
+                    labels.push((x / s + 9.0, y / s + 4.0, format!("{} {}", p.callsign, flight_level(p.alt_ft)), 1));
+                }
             }
         }
     }
@@ -1973,6 +2087,7 @@ fn side_panel(snap: &Option<FlightState>, tilted: bool) {
         shots: set.nav_shots,
         radar: lay & NAV_RADAR != 0,
         metar: lay & NAV_METAR != 0,
+        traffic: lay & NAV_TRAFFIC != 0,
         range: lay & NAV_RANGE != 0,
         appr: lay & NAV_APPR != 0,
         night: lay & NAV_NIGHT != 0,

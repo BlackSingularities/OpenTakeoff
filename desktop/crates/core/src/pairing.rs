@@ -12,10 +12,10 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FAILURES: u32 = 5;
 pub const BLOCK_TIME: Duration = Duration::from_secs(60);
-/// Globalny limit błędnych prób (ze wszystkich adresów łącznie) w oknie [`BLOCK_TIME`]. Po przekroczeniu
-/// zgadywanie kodu jest wstrzymane na [`BLOCK_TIME`]. Chroni przed atakiem rozproszonym po wielu adresach,
-/// których blokada per-IP nie łapie. Poprawny kod i ważny token działają mimo tej blokady, więc nie odcina
-/// ona użytkownika w trakcie ataku.
+/// Globalny limit złych kodów (ze wszystkich adresów łącznie) w oknie [`BLOCK_TIME`]. Po jego przekroczeniu
+/// przez [`BLOCK_TIME`] nie przyjmujemy żadnego kodu, także poprawnego (inaczej zgadujący dalej by trafiał),
+/// a kod jest losowany od nowa, więc dotychczasowe próby nic nie dają. Sparowane telefony (token) łączą się
+/// mimo tej blokady.
 pub const GLOBAL_MAX_FAILURES: u32 = 30;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -24,6 +24,9 @@ pub enum PairResult {
     Failed,
     RateLimited,
 }
+
+/// Najwięcej pamiętanych adresów z błędnymi próbami (atak z wielu adresów IPv6 nie zapełni pamięci).
+const MAX_TRACKED_IPS: usize = 1024;
 
 /// Sparowany telefon (do listy urządzeń w programie).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -180,32 +183,37 @@ impl Pairing {
             }
         }
         if let Some(c) = code.filter(|c| !c.is_empty()) {
+            // Blokada przed porównaniem kodu: w jej trakcie odpowiedź nie zdradza, czy kod był dobry.
+            if g.global_block.is_some_and(|until| until > now) {
+                return PairResult::RateLimited;
+            }
             if fixed_time_eq(c, &g.code) {
                 g.failures.remove(ip);
-                g.global_fails = 0; // poprawny kod kasuje globalny licznik błędów
+                // Kod jest jednorazowy: podejrzany albo zapisany nie sparuje kolejnego urządzenia.
+                g.code = new_code();
                 let token = new_token();
                 g.devices.push(Device { token: token.clone(), paired_at: crate::source::unix_ms(), last_ip: ip.to_string(), ..Default::default() });
                 drop(g);
                 self.save();
                 return PairResult::Ok(token);
             }
-        }
-        // Zła próba. Globalna blokada zgadywania obejmuje tylko błędne próby (poprawny kod/token przeszedł
-        // wyżej), więc atak rozproszony po wielu adresach jest dławiony, a użytkownik nie jest odcinany.
-        if let Some(until) = g.global_block {
-            if until > now {
-                return PairResult::RateLimited;
+            // Liczą się tylko złe kody – telefon z unieważnionym tokenem nie blokuje parowania innym.
+            if now.duration_since(g.global_window) > BLOCK_TIME {
+                g.global_window = now;
+                g.global_fails = 0;
             }
-            g.global_block = None;
+            g.global_fails += 1;
+            if g.global_fails >= GLOBAL_MAX_FAILURES {
+                g.global_block = Some(now + BLOCK_TIME);
+                g.global_fails = 0;
+                g.code = new_code();
+            }
         }
-        if now.duration_since(g.global_window) > BLOCK_TIME {
-            g.global_window = now;
-            g.global_fails = 0;
-        }
-        g.global_fails += 1;
-        if g.global_fails >= GLOBAL_MAX_FAILURES {
-            g.global_block = Some(now + BLOCK_TIME);
-            g.global_fails = 0;
+        if g.failures.len() >= MAX_TRACKED_IPS && !g.failures.contains_key(ip) {
+            g.failures.retain(|_, f| f.1.is_some_and(|until| until > now));
+            if g.failures.len() >= MAX_TRACKED_IPS {
+                g.failures.clear();
+            }
         }
         let count = g.failures.get(ip).map(|f| f.0).unwrap_or(0) + 1;
         let entry = if count >= MAX_FAILURES { (0, Some(now + BLOCK_TIME)) } else { (count, None) };
@@ -256,15 +264,48 @@ mod tests {
     #[test]
     fn global_throttle_across_ips() {
         let p = Pairing::new(None);
-        // Pojedyncze błędne próby z wielu adresów nie wpadają w limit per-IP, ale sumują się globalnie.
+        let PairResult::Ok(token) = p.try_pair("10.1.0.1", Some(&p.code()), None) else { panic!() };
+        let before = p.code();
+        // Pojedyncze złe kody z wielu adresów nie wpadają w limit per-IP, ale sumują się globalnie.
         for i in 0..GLOBAL_MAX_FAILURES {
             assert_eq!(p.try_pair(&format!("10.0.0.{i}"), Some("000000x"), None), PairResult::Failed);
         }
-        // Kolejna błędna próba z nowego adresu jest już zdławiona globalnie.
+        // Kod wymieniony, a w trakcie blokady nawet poprawny nie przechodzi (zgadujący nie może trafić).
+        assert_ne!(p.code(), before);
         assert_eq!(p.try_pair("10.0.9.9", Some("000000x"), None), PairResult::RateLimited);
-        // Mimo globalnej blokady poprawny kod z czystego adresu nadal paruje (użytkownik nie jest odcięty).
+        assert_eq!(p.try_pair("10.0.8.8", Some(&p.code()), None), PairResult::RateLimited);
+        // Sparowany telefon łączy się tokenem mimo blokady.
+        assert_eq!(p.try_pair("10.1.0.1", None, Some(&token)), PairResult::Ok(token.clone()));
+        // Po upływie blokady parowanie działa.
+        p.inner.lock().global_block = Some(Instant::now());
+        assert!(matches!(p.try_pair("10.0.8.8", Some(&p.code()), None), PairResult::Ok(_)));
+    }
+
+    #[test]
+    fn code_works_once() {
+        let p = Pairing::new(None);
         let code = p.code();
-        assert!(matches!(p.try_pair("10.0.8.8", Some(&code), None), PairResult::Ok(_)));
+        assert!(matches!(p.try_pair("1.1.1.1", Some(&code), None), PairResult::Ok(_)));
+        assert_ne!(p.code(), code);
+        assert_eq!(p.try_pair("1.1.1.2", Some(&code), None), PairResult::Failed);
+    }
+
+    #[test]
+    fn stale_tokens_do_not_block_pairing() {
+        let p = Pairing::new(None);
+        for i in 0..GLOBAL_MAX_FAILURES * 2 {
+            assert_eq!(p.try_pair(&format!("10.0.0.{i}"), None, Some("dawny")), PairResult::Failed);
+        }
+        assert!(matches!(p.try_pair("10.0.8.8", Some(&p.code()), None), PairResult::Ok(_)));
+    }
+
+    #[test]
+    fn tracked_addresses_are_bounded() {
+        let p = Pairing::new(None);
+        for i in 0..MAX_TRACKED_IPS * 2 {
+            p.try_pair(&format!("ip{i}"), None, Some("x"));
+        }
+        assert!(p.inner.lock().failures.len() <= MAX_TRACKED_IPS);
     }
 
     #[test]

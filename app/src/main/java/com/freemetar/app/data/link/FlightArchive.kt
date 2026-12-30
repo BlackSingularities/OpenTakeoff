@@ -8,6 +8,7 @@ import kotlinx.serialization.builtins.serializer
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.math.roundToInt
@@ -54,6 +55,9 @@ private data class LegacyFile(val flights: List<FlightLog> = emptyList())
 object FlightArchive {
     private const val SCALE = 100_000.0
 
+    /** Najwięcej rozpakowanych danych: mały plik gzip nie może zająć całej pamięci telefonu. */
+    internal const val MAX_DECODED = 64 * 1024 * 1024
+
     fun columns(track: List<TrackPoint>): TrackColumns {
         if (track.isEmpty()) return TrackColumns()
         val dt = ArrayList<Long>(track.size); val dLat = ArrayList<Long>(track.size); val dLon = ArrayList<Long>(track.size)
@@ -94,10 +98,22 @@ object FlightArchive {
         return bytes.toByteArray()
     }
 
+    private fun unpack(bytes: ByteArray): String = GZIPInputStream(ByteArrayInputStream(bytes)).use { input ->
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            if (out.size() + n > MAX_DECODED) throw IOException("Archiwum lotów po rozpakowaniu przekracza $MAX_DECODED B")
+            out.write(buf, 0, n)
+        }
+        out.toString("UTF-8")
+    }
+
     /** Czyta archiwum (gzip) albo zwykły JSON — nowy lub stary format. Zły plik → wyjątek. */
     fun decode(bytes: ByteArray): List<FlightLog> {
         val gz = bytes.size > 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
-        val text = if (gz) GZIPInputStream(ByteArrayInputStream(bytes)).bufferedReader().use { it.readText() } else bytes.decodeToString()
+        val text = if (gz) unpack(bytes) else bytes.decodeToString()
         return if (text.contains("\"cols\"")) {
             LinkJson.decodeFromString(ArchiveFile.serializer(), text).flights.map { it.meta.copy(track = track(it.cols)) }
         } else {
@@ -132,8 +148,20 @@ class FlightLogStore(private val context: Context) {
 
     suspend fun load(): List<FlightLog> = withContext(Dispatchers.IO) {
         val src = if (file.exists()) file else legacy
-        if (!src.exists()) emptyList() else runCatching { FlightArchive.decode(src.readBytes()) }.getOrDefault(emptyList())
+        if (!src.exists()) emptyList() else readOrSetAside(src)
             .also { com.freemetar.app.widget.MetarWidget.rememberFlights(context, it) }
+    }
+
+    /**
+     * Nieczytelny dziennik trafia obok jako `*.corrupt-<czas>`, żeby następny zapis go nie nadpisał
+     * i dało się odzyskać loty.
+     */
+    private fun readOrSetAside(src: File): List<FlightLog> {
+        return runCatching { FlightArchive.decode(src.readBytes()) }.getOrElse {
+            val aside = File(src.parentFile, "${src.name}.corrupt-${System.currentTimeMillis()}")
+            if (!src.renameTo(aside)) runCatching { src.copyTo(aside, overwrite = true) }
+            emptyList()
+        }
     }
 
     suspend fun save(list: List<FlightLog>) = withContext(Dispatchers.IO) {

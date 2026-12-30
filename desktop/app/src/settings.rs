@@ -348,6 +348,8 @@ pub const NAV_GRID: u32 = 65536;
 pub const NAV_LAYOUT_OFF: u32 = 1 << 17;
 /// Tryb kołowania wyłączony (bit odwrócony jak wyżej).
 pub const NAV_TAXI_OFF: u32 = 1 << 18;
+/// Ruch i kontrolerzy sieci VATSIM i IVAO.
+pub const NAV_TRAFFIC: u32 = 1 << 19;
 pub const NAV_DEFAULT: u32 = NAV_APT | NAV_VOR | NAV_NDB | NAV_VOR_ROSE | NAV_ROSE | NAV_VECTOR | NAV_TRACK | NAV_ROUTE | NAV_CURTAIN | NAV_RWY;
 
 pub const UI_VERSION: i32 = 2;
