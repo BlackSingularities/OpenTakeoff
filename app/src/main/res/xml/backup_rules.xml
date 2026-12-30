@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 i starszy. Tokeny parowania z komputerem dają sterowanie symulatorem, więc nie trafiają do kopii
+     zapasowej (osobny DataStore „link_tokens”, patrz Prefs.kt). Ustawienia i dziennik lotów kopiują się normalnie. -->
+<full-backup-content>
+    <exclude domain="file" path="datastore/link_tokens.preferences_pb" />
+</full-backup-content>

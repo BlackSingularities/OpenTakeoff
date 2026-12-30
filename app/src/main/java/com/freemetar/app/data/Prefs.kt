@@ -1,6 +1,9 @@
 package com.freemetar.app.data
 
 import android.content.Context
+import androidx.datastore.core.DataMigration
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -12,6 +15,28 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore("settings")
+
+/**
+ * Tokeny parowania osobno od ustawień: ten plik jest wyłączony z kopii zapasowej (res/xml/backup_rules.xml,
+ * data_extraction_rules.xml), a zwykłe ustawienia nadal się kopiują.
+ */
+private val Context.linkStore by preferencesDataStore(
+    "link_tokens",
+    produceMigrations = { ctx -> listOf(MoveLinkTokens(ctx.dataStore)) },
+)
+
+private val LINK_TOKENS = stringPreferencesKey("link_tokens")   // ip=token;ip=token
+
+/** Przenosi tokeny zapisane przez starsze wersje w ustawieniach i usuwa je stamtąd. */
+private class MoveLinkTokens(private val old: DataStore<Preferences>) : DataMigration<Preferences> {
+    override suspend fun shouldMigrate(currentData: Preferences) = LINK_TOKENS in old.data.first()
+    override suspend fun migrate(currentData: Preferences): Preferences {
+        val tokens = old.data.first()[LINK_TOKENS]
+        return if (tokens == null || LINK_TOKENS in currentData) currentData
+        else currentData.toMutablePreferences().apply { this[LINK_TOKENS] = tokens }.toPreferences()
+    }
+    override suspend fun cleanUp() { old.edit { it.remove(LINK_TOKENS) } }
+}
 
 enum class PressureUnit { HPA, INHG }
 enum class AltUnit { FT, M }
@@ -62,7 +87,6 @@ class Prefs(private val context: Context) {
     private val AUTO = booleanPreferencesKey("auto_refresh")
     private val PROFILE = stringPreferencesKey("aircraft_profile")
     private val LANGUAGE = stringPreferencesKey("language")
-    private val LINK_TOKENS = stringPreferencesKey("link_tokens")   // ip=token;ip=token
     private val LINK_LAST = stringPreferencesKey("link_last_ip")
     private val CONTROL = stringPreferencesKey("control_mode")
     private val FLOATING = booleanPreferencesKey("floating_control")
@@ -135,15 +159,15 @@ class Prefs(private val context: Context) {
 
     /** Zapis tokenów parowania OpenTakeoff Link — osobno dla każdego komputera. */
     val linkTokens = object : com.freemetar.app.data.link.LinkTokenStore {
-        override suspend fun token(ip: String): String? = tokenMap(context.dataStore.data.first()[LINK_TOKENS])[ip]
+        override suspend fun token(ip: String): String? = tokenMap(context.linkStore.data.first()[LINK_TOKENS])[ip]
         override suspend fun saveToken(ip: String, token: String) {
-            context.dataStore.edit { p ->
+            context.linkStore.edit { p ->
                 p[LINK_TOKENS] = (tokenMap(p[LINK_TOKENS]) + (ip to token)).entries.joinToString(";") { "${it.key}=${it.value}" }
-                p[LINK_LAST] = ip
             }
+            context.dataStore.edit { it[LINK_LAST] = ip }
         }
         override suspend fun clearToken(ip: String) {
-            context.dataStore.edit { p -> p[LINK_TOKENS] = (tokenMap(p[LINK_TOKENS]) - ip).entries.joinToString(";") { "${it.key}=${it.value}" } }
+            context.linkStore.edit { p -> p[LINK_TOKENS] = (tokenMap(p[LINK_TOKENS]) - ip).entries.joinToString(";") { "${it.key}=${it.value}" } }
         }
     }
 

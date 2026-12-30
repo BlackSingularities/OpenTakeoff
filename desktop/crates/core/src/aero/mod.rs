@@ -6,4 +6,5 @@ pub mod calc;
 pub mod layout;
 pub mod metar;
 pub mod navaids;
+pub mod traffic;
 pub mod weather;

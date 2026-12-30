@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -59,6 +62,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.freemetar.app.MainViewModel
 import com.freemetar.app.data.Metar
 import com.freemetar.app.data.Sigmet
@@ -114,6 +118,13 @@ private const val SRC_ROSE_LBL = "oab-rose-labels"
 private const val SRC_ROSE_TAG = "oab-rose-tags"
 private const val SRC_RADIAL_DASH = "oab-radial-dash"
 private const val SRC_REF = "oab-radial-ref"
+private const val SRC_NET = "oab-net-pilots"
+private const val SRC_ATC = "oab-net-atc"
+private const val LYR_NET = "oab-net-pilots-layer"
+private const val LYR_ATC = "oab-net-atc-layer"
+private const val IMG_VATSIM = "oab-net-vatsim"
+private const val IMG_IVAO = "oab-net-ivao"
+private val NET_LAYERS = listOf(LYR_ATC, "oab-net-atc-label", LYR_NET, "oab-net-pilots-label")
 private val METAR_LAYERS = listOf(LYR_METAR, "oab-metar-label")
 private val ROUTE_LAYERS = listOf("oab-route-line", "oab-route-pts", "oab-route-label")
 private val NAV_LAYERS = listOf("oab-nav-pts", "oab-nav-label")
@@ -125,11 +136,11 @@ private fun altColor(): Expression = Expression.interpolate(
 )
 
 /** Symbol samolotu (żółty jak na wyświetlaczach) jako bitmapa dla warstwy mapy. */
-private fun planeBitmap(): android.graphics.Bitmap {
+private fun planeBitmap(fill: Int = 0xFFFFC21A.toInt()): android.graphics.Bitmap {
     val size = 64
     val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
     val cv = android.graphics.Canvas(bmp)
-    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFC21A.toInt() }
+    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = fill }
     val stroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF0E1216.toInt(); style = android.graphics.Paint.Style.STROKE; strokeWidth = 3f
     }
@@ -213,6 +224,11 @@ fun MapScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
     val wasTaxiing = remember { booleanArrayOf(false) }
     val preTaxiZoom = remember { doubleArrayOf(-1.0) }
     var picked by remember { mutableStateOf<Metar?>(null) }
+    // Ruch VATSIM/IVAO: pobierany tylko przy włączonej warstwie i widocznej mapie
+    val traffic by vm.traffic.collectAsStateWithLifecycle()
+    val staffed = remember(traffic) { vm.staffedAirports(traffic) }
+    val staffedLatest by rememberUpdatedState(staffed)
+    var netPick by remember { mutableStateOf<String?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     var wired by remember { mutableStateOf(false) }
     val openLatest by rememberUpdatedState(onOpen)
@@ -339,6 +355,13 @@ fun MapScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                 val hit = map.queryRenderedFeatures(pt, LYR_METAR).firstOrNull()
                     ?: map.queryRenderedFeatures(android.graphics.RectF(pt.x - 24, pt.y - 24, pt.x + 24, pt.y + 24), LYR_METAR).firstOrNull()
                 val id = hit?.getStringProperty("id")
+                picked = null; netPick = null
+                if (t.showTraffic) {
+                    val box = android.graphics.RectF(pt.x - 24, pt.y - 24, pt.x + 24, pt.y + 24)
+                    netPick = map.queryRenderedFeatures(box, LYR_NET).firstOrNull()?.getStringProperty("key")
+                        ?: map.queryRenderedFeatures(box, LYR_ATC).firstOrNull()?.getStringProperty("id")?.takeIf { i -> staffedLatest.any { it.first.ident == i } }
+                    if (netPick != null) return@addOnMapClickListener true
+                }
                 picked = id?.let { i -> metarsLatest.firstOrNull { it.station == i } }
                 id != null
             }
@@ -465,6 +488,31 @@ fun MapScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                 addStringProperty("id", if (f.type == "vor" && f.freqMhz != null) "${f.ident} ${"%.2f".format(java.util.Locale.US, f.freqMhz)}" else f.ident)
             }
         }))
+    }
+    LaunchedEffect(tools.showTraffic, lifecycle) {
+        if (tools.showTraffic) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.pollTraffic() }
+    }
+    LaunchedEffect(style, tools.showTraffic, traffic, staffed) {
+        val st = style ?: return@LaunchedEffect
+        setLayersVisible(st, NET_LAYERS, tools.showTraffic)
+        if (!tools.showTraffic) { netPick = null; return@LaunchedEffect }
+        val (planes, atc) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            FeatureCollection.fromFeatures(traffic.pilots.map { p ->
+                Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
+                    addStringProperty("key", p.key)
+                    addStringProperty("label", "${p.callsign}\n${p.levelText}")
+                    addStringProperty("icon", if (p.network == "VATSIM") IMG_VATSIM else IMG_IVAO)
+                    addNumberProperty("hdg", p.hdg)
+                }
+            }) to FeatureCollection.fromFeatures(staffed.map { (a, list) ->
+                Feature.fromGeometry(Point.fromLngLat(a.lon, a.lat)).apply {
+                    addStringProperty("id", a.ident)
+                    addStringProperty("label", list.map { it.position }.distinct().joinToString(" "))
+                }
+            })
+        }
+        (st.getSource(SRC_NET) as? GeoJsonSource)?.setGeoJson(planes)
+        (st.getSource(SRC_ATC) as? GeoJsonSource)?.setGeoJson(atc)
     }
     LaunchedEffect(style, sigmets, showSigmets) {
         (style?.getSource(SRC_SIGMET) as? GeoJsonSource)?.setGeoJson(sigmetFeatures(if (showSigmets) sigmets else emptyList()))
@@ -602,6 +650,7 @@ fun MapScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                     item("SIGMET", showSigmets) { setTools { it.copy(showSigmets = !it.showSigmets) } }
                     item(loc("map.simulator_flight_plan_gps"), showRoute) { setTools { it.copy(showRoute = !it.showRoute) } }
                     item(loc("map.navaids_from_msfs") + if (nearbyNav.isEmpty()) loc("map.no_data") else "", showNav) { setTools { it.copy(showNav = !it.showNav) } }
+                    item(loc("map.online_traffic"), tools.showTraffic) { setTools { it.copy(showTraffic = !it.showTraffic) } }
                     item(loc("map.airport_layout"), tools.showLayout) { setTools { it.copy(showLayout = !it.showLayout) } }
                     item(loc("map.taxi_mode"), tools.taxiMode) { setTools { it.copy(taxiMode = !it.taxiMode) } }
                     item(loc("map.range_rings"), tools.showRings) { setTools { it.copy(showRings = !it.showRings) } }
@@ -648,6 +697,12 @@ fun MapScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
+        netPick?.let { key ->
+            val pilot = traffic.pilots.firstOrNull { it.key == key }
+            val airport = staffed.firstOrNull { it.first.ident == key }
+            if (pilot != null || airport != null) NetCard(pilot, airport, { netPick = null }, Modifier.align(Alignment.BottomCenter))
+        }
+
         picked?.let { m ->
             Column(
                 Modifier.align(Alignment.BottomCenter).padding(12.dp).fillMaxWidth()
@@ -676,6 +731,35 @@ fun MapScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** Samolot z sieci (typ, trasa, wysokość, prędkość) albo lotnisko z kontrolą (częstotliwości i ATIS). */
+@Composable
+private fun NetCard(
+    p: com.freemetar.app.data.NetPilot?, airport: Pair<com.freemetar.app.data.Airport, List<com.freemetar.app.data.NetStation>>?,
+    onClose: () -> Unit, modifier: Modifier,
+) {
+    val c = Fm.c
+    Column(
+        modifier.padding(12.dp).fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(12.dp))
+            .background(c.card.copy(alpha = 0.96f)).verticalScroll(rememberScrollState()).padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(p?.callsign ?: airport?.first?.ident.orEmpty(), fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = c.ink)
+            Spacer(Modifier.width(10.dp))
+            Text(p?.network ?: airport?.first?.name.orEmpty(), style = MaterialTheme.typography.bodySmall, color = c.ink2, maxLines = 1, modifier = Modifier.weight(1f))
+            Icon(Icons.Outlined.Close, loc("common.close"), tint = c.ink2, modifier = Modifier.size(22.dp).clickable(onClick = onClose))
+        }
+        if (p != null) {
+            val route = if (p.dep.isBlank() && p.arr.isBlank()) null else "${p.dep.ifBlank { "—" }} → ${p.arr.ifBlank { "—" }}"
+            Text(listOfNotNull(p.aircraft.ifBlank { null }, route).joinToString(" · "), fontFamily = Mono, fontSize = 14.sp, color = c.accent)
+            Text("${p.levelText} · ${p.gsKt} kt · ${deg3(p.hdg)}°", fontFamily = Mono, fontSize = 13.sp, color = c.ink)
+        }
+        airport?.second?.forEach { s ->
+            Text("${s.position}  ${"%.3f".format(java.util.Locale.US, s.freqMhz)}  ${s.callsign} · ${s.network}", fontFamily = Mono, fontSize = 13.sp, color = c.ink, modifier = Modifier.padding(top = 6.dp))
+            if (s.atis.isNotBlank()) Text("ATIS ${s.atisCode}: ${s.atis}", fontFamily = Mono, fontSize = 12.sp, color = c.accent)
         }
     }
 }
@@ -837,6 +921,36 @@ private fun addOverlay(st: Style, c: FmColors) {
         PropertyFactory.textHaloWidth(1.5f),
         PropertyFactory.textOptional(true),
     ).apply { minZoom = 6.5f })
+    // Ruch VATSIM (błękitny) i IVAO (pomarańczowy); zielony pierścień — lotnisko z kontrolą albo ATIS
+    st.addImage(IMG_VATSIM, planeBitmap(0xFF35B8E0.toInt()))
+    st.addImage(IMG_IVAO, planeBitmap(0xFFFF9F45.toInt()))
+    st.addSource(GeoJsonSource(SRC_ATC))
+    st.addLayer(CircleLayer(LYR_ATC, SRC_ATC).withProperties(
+        PropertyFactory.circleRadius(12f), PropertyFactory.circleColor(hex(c.green)), PropertyFactory.circleOpacity(0.12f),
+        PropertyFactory.circleStrokeColor(hex(c.green)), PropertyFactory.circleStrokeWidth(2f),
+    ).apply { minZoom = 4f })
+    fun netLabel(id: String, src: String, size: Float, down: Float, color: String, zoom: Float) =
+        st.addLayer(SymbolLayer(id, src).withProperties(
+            PropertyFactory.textField(Expression.get("label")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+            PropertyFactory.textSize(size),
+            PropertyFactory.textOffset(arrayOf(0f, down)),
+            PropertyFactory.textColor(color),
+            PropertyFactory.textHaloColor(hex(c.paper)),
+            PropertyFactory.textHaloWidth(1.5f),
+        ).apply { minZoom = zoom })
+    netLabel("oab-net-atc-label", SRC_ATC, 10f, -2f, hex(c.green), 6.5f)
+    st.addSource(GeoJsonSource(SRC_NET))
+    st.addLayer(SymbolLayer(LYR_NET, SRC_NET).withProperties(
+        PropertyFactory.iconImage(Expression.get("icon")),
+        PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(4, 0.18f), Expression.stop(8, 0.4f))),
+        PropertyFactory.iconRotate(Expression.get("hdg")),
+        PropertyFactory.iconRotationAlignment("map"),
+        PropertyFactory.iconAllowOverlap(true),
+        PropertyFactory.iconIgnorePlacement(true),
+    ))
+    netLabel("oab-net-pilots-label", SRC_NET, 10f, 2f, hex(c.ink), 7.5f)
+    setLayersVisible(st, NET_LAYERS, false)
     // Samolot w 3D zawieszony na wysokości lotu (symbol przy ziemi zostaje jako cień z wysokością)
     st.addSource(GeoJsonSource(SRC_PLANE3D, GeoJsonOptions().withTolerance(0f)))
     st.addLayer(FillExtrusionLayer(LYR_PLANE3D, SRC_PLANE3D).withProperties(

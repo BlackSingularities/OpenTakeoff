@@ -5628,3 +5628,18 @@ msgstr "Volumen"
 
 msgid "Wypróbuj"
 msgstr "Probar"
+
+msgid "VATSIM/IVAO: {n} samolotów"
+msgstr "VATSIM/IVAO: {n} aviones"
+
+msgid "VATSIM/IVAO: pobieranie…"
+msgstr "VATSIM/IVAO: descargando…"
+
+msgid "VATSIM/IVAO niedostępne"
+msgstr "VATSIM/IVAO no disponible"
+
+msgid "Samoloty i kontrolerzy z sieci VATSIM i IVAO, odświeżane co minutę; kliknij samolot albo lotnisko z kontrolerem, aby zobaczyć trasę, częstotliwości i ATIS"
+msgstr "Aviones y controladores de las redes VATSIM e IVAO, actualizados cada minuto; haz clic en un avión o en un aeropuerto con controlador para ver la ruta, las frecuencias y el ATIS"
+
+msgid "Archiwum dziennika jest za duże"
+msgstr "El archivo del diario es demasiado grande"

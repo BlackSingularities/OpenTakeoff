@@ -107,7 +107,7 @@ fn zip(bytes: &[u8], airports: &Airports) -> Result<Decoded, String> {
         let mut data = Vec::new();
         {
             let Ok(f) = z.by_index(i) else { continue };
-            let name = f.name().to_lowercase();
+            let Ok(name) = f.name().map(|n| n.to_lowercase()) else { continue };
             if ![".json", ".csv", ".gpx"].iter().any(|e| name.ends_with(e)) {
                 continue;
             }

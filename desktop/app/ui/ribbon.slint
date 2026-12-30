@@ -1037,6 +1037,16 @@ export component Ribbon inherits Rectangle {
                     App.cmd("nav-layer", "metar");
                 }
             }
+            BigButton {
+                slim: true;
+                icon: Icons.plane;
+                label: "VATSIM/IVAO";
+                active: App.nav.traffic;
+                tip: @tr("Samoloty i kontrolerzy z sieci VATSIM i IVAO, odświeżane co minutę; kliknij samolot albo lotnisko z kontrolerem, aby zobaczyć trasę, częstotliwości i ATIS");
+                clicked => {
+                    App.cmd("nav-layer", "traffic");
+                }
+            }
         }
         if App.tab == 9: Group {
             title: @tr("Plan i zrzuty");

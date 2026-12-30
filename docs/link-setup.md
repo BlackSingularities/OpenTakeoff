@@ -116,7 +116,7 @@ Dziennik lotów jest jeden. Loty nagrywa komputer z symulatorem, a drugi kompute
 |---|---|
 | „Czekam na MSFS…” mimo działającego symulatora | Poczekaj do załadowania menu MSFS; SimConnect startuje razem z symulatorem. Uruchom program bez uprawnień administratora (albo oba jako administrator). |
 | Telefon nie widzi komputera | Profil sieci „Prywatna”, reguła zapory z punktu 2, wyłączona izolacja klientów Wi-Fi w routerze; ewentualnie wpisz IP ręcznie. |
-| „Zły kod parowania” | Kod zmienia się przy każdym uruchomieniu programu — przepisz aktualny z okna. |
+| „Zły kod parowania” | Kod zmienia się po każdym udanym parowaniu i przy uruchomieniu programu — przepisz aktualny z okna. |
 | Port 47810 zajęty | Inna kopia programu działa w zasobniku albo inny program używa portu. |
 | Brak procedur / „nie znaleziono” w edytorze planu | MSFS musi być połączony i w pełni załadowany. W trybie symulacji dostępne są tylko EPWA i EPGD. |
 

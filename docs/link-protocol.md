@@ -80,10 +80,15 @@ Telefon nasłuchuje na UDP 47811, a adres serwera bierze z adresu nadawcy datagr
    dopóki użytkownik nie kliknie w programie „Unieważnij sparowania”.
 
 5. Błąd: `error` z kodem `pairing_failed` (zły kod / nieznany token). Po 5 nieudanych próbach
-   z jednego adresu IP serwer blokuje go na 60 s (`rate_limited`).
+   z jednego adresu IP serwer blokuje go na 60 s (`rate_limited`). Po 30 złych kodach w ciągu minuty
+   łącznie ze wszystkich adresów serwer przez 60 s nie przyjmuje żadnego kodu i losuje nowy; tokeny działają.
 
 `rateHz` — żądana częstotliwość `state`, 1–20 (domyślnie 10). Serwer przycina do zakresu.
-Kod parowania można odświeżyć w programie; zmiana kodu nie unieważnia wydanych tokenów.
+Kod parowania jest jednorazowy: po udanym parowaniu program pokazuje nowy. Można go też odświeżyć ręcznie;
+zmiana kodu nie unieważnia wydanych tokenów. Unieważnienie parowania od razu zamyka połączenie telefonu.
+
+Serwer przyjmuje najwyżej 64 połączenia naraz, w tym 16 z jednego adresu. Uzgodnienie WebSocket z nagłówkiem
+`Origin` (strona w przeglądarce) dostaje HTTP 403.
 
 Przed `hello_ok` serwer odpowiada na każdą inną wiadomość błędem `not_paired`
 (wyjątek: `ping`).

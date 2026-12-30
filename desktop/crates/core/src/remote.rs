@@ -109,12 +109,6 @@ impl Shared {
         self.pending.lock().remove(&id);
         res
     }
-
-    fn send(&self, msg: Value) {
-        if let Some(o) = self.out.lock().as_ref() {
-            let _ = o.send(msg.to_string());
-        }
-    }
 }
 
 pub struct RemoteSource {

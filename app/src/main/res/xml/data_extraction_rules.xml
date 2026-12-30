@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 i nowszy: kopia w chmurze i przenoszenie na nowe urządzenie – jak w backup_rules.xml. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/link_tokens.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/link_tokens.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

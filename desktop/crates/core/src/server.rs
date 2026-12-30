@@ -33,6 +33,12 @@ pub const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 pub const MAX_COMMANDS_PER_SECOND: f64 = 50.0;
 pub const MAX_NAVDATA_IN_FLIGHT: usize = 4;
 const MAX_HTTP_BODY: usize = 64 * 1024 * 1024;
+/// Górny limit równoczesnych połączeń (telefony, drugie komputery, krótkie zapytania HTTP i strony OBS).
+/// Chroni przed wyczerpaniem wątków i pamięci przez zalew połączeń z sieci lokalnej; niesparowane
+/// gniazda i tak padają po [`HELLO_TIMEOUT`], więc limit bywa przekroczony tylko chwilowo.
+pub const MAX_CONNECTIONS: usize = 64;
+/// Limit z jednego adresu: jedno urządzenie nie zajmie wszystkich miejsc i nie odetnie pozostałych telefonów.
+pub const MAX_CONNECTIONS_PER_IP: usize = 16;
 
 #[derive(Clone, Debug)]
 pub struct ClientInfo {
@@ -101,6 +107,8 @@ struct Inner {
     checklists: RwLock<Option<Arc<dyn ChecklistHandler>>>,
     stop: AtomicBool,
     port: AtomicU16,
+    /// Obsługiwane w tej chwili połączenia wg adresu – patrz [`MAX_CONNECTIONS`] i [`MAX_CONNECTIONS_PER_IP`].
+    conns: Mutex<HashMap<String, usize>>,
     log: LogFn,
     events: Mutex<Vec<ServerEvent>>,
 }
@@ -126,6 +134,7 @@ impl LinkServer {
                 checklists: RwLock::new(None),
                 stop: AtomicBool::new(false),
                 port: AtomicU16::new(0),
+                conns: Mutex::new(HashMap::new()),
                 log,
                 events: Mutex::new(Vec::new()),
             }),
@@ -145,8 +154,17 @@ impl LinkServer {
                 }
                 match stream {
                     Ok(s) => {
+                        // Zbyt wiele połączeń naraz: zamknij od razu zamiast tworzyć kolejny wątek.
+                        // Zalew gniazd z sieci nie wyczerpie wtedy wątków ani pamięci.
+                        let Some(guard) = ConnGuard::acquire(&inner, peer_ip(&s)) else {
+                            let _ = s.shutdown(Shutdown::Both);
+                            continue;
+                        };
                         let i = inner.clone();
-                        let _ = std::thread::Builder::new().name("link-conn".into()).spawn(move || handle(i, s));
+                        // Gdy wątek nie powstanie, zamknięcie przepada razem z `guard` i miejsce wraca.
+                        let _ = std::thread::Builder::new().name("link-conn".into()).spawn(move || {
+                            handle(i, s, &guard.ip);
+                        });
                     }
                     Err(e) => (inner.log)(trf!("Błąd przyjmowania połączenia: {e}")),
                 }
@@ -207,6 +225,17 @@ impl LinkServer {
     pub fn disconnect(&self, id: &str) {
         if let Some(s) = self.inner.sessions.lock().iter().find(|s| s.id == id) {
             s.closed.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// Rozłącza wszystkie otwarte sesje, których token przestał być ważny (po unieważnieniu parowania).
+    /// Bez tego unieważnienie nie odcinało już połączonego telefonu – sterował dalej aż sam się rozłączył.
+    pub fn drop_revoked(&self) {
+        for s in self.inner.sessions.lock().iter() {
+            let revoked = s.token.lock().as_deref().is_some_and(|t| !self.inner.pairing.is_valid_token(t));
+            if revoked {
+                s.closed.store(true, Ordering::SeqCst);
+            }
         }
     }
 
@@ -282,13 +311,54 @@ fn read_head(stream: &mut TcpStream) -> Option<Request> {
     Some(Request { method, path, headers, rest: buf[end + 4..].to_vec() })
 }
 
-fn handle(inner: Arc<Inner>, mut stream: TcpStream) {
-    let ip = stream.peer_addr().map(|a| a.ip().to_canonical().to_string()).unwrap_or_else(|_| "?".into());
+fn peer_ip(stream: &TcpStream) -> String {
+    stream.peer_addr().map(|a| a.ip().to_canonical().to_string()).unwrap_or_else(|_| "?".into())
+}
+
+/// Zajęte miejsce na połączenie; zwalnia się samo, gdy wątek obsługi kończy pracę (także przy panice).
+struct ConnGuard {
+    inner: Arc<Inner>,
+    ip: String,
+}
+
+impl ConnGuard {
+    fn acquire(inner: &Arc<Inner>, ip: String) -> Option<Self> {
+        let mut c = inner.conns.lock();
+        if c.values().sum::<usize>() >= MAX_CONNECTIONS || c.get(&ip).copied().unwrap_or(0) >= MAX_CONNECTIONS_PER_IP {
+            return None;
+        }
+        *c.entry(ip.clone()).or_insert(0) += 1;
+        drop(c);
+        Some(Self { inner: inner.clone(), ip })
+    }
+}
+
+impl Drop for ConnGuard {
+    fn drop(&mut self) {
+        let mut c = self.inner.conns.lock();
+        if let Some(n) = c.get_mut(&self.ip) {
+            *n -= 1;
+            if *n == 0 {
+                c.remove(&self.ip);
+            }
+        }
+    }
+}
+
+fn handle(inner: Arc<Inner>, mut stream: TcpStream, ip: &str) {
     let _ = stream.set_nodelay(true);
     let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
     let Some(req) = read_head(&mut stream) else { return };
     let upgrade = req.headers.get("upgrade").is_some_and(|v| v.eq_ignore_ascii_case("websocket"));
     if upgrade {
+        // Właściwe aplikacje (telefon przez okhttp, drugi komputer przez tungstenite) nie wysyłają
+        // nagłówka Origin. Przeglądarka przy połączeniu WebSocket ze skryptu strony wysyła go zawsze,
+        // więc jego obecność oznacza stronę WWW otwartą w sieci lokalnej (ryzyko DNS-rebinding/CSRF na
+        // urządzenie) – odrzucamy. Strony OBS idą zwykłym HTTP (nie tędy), więc ich to nie dotyczy.
+        if req.headers.contains_key("origin") {
+            let _ = respond(&mut stream, 403, "text/plain", b"Forbidden");
+            return;
+        }
         let Some(key) = req.headers.get("sec-websocket-key") else {
             let _ = respond(&mut stream, 400, "text/plain", b"Bad Request");
             return;
@@ -301,9 +371,9 @@ fn handle(inner: Arc<Inner>, mut stream: TcpStream) {
         if stream.write_all(resp.as_bytes()).is_err() {
             return;
         }
-        websocket(inner, stream, req.rest, ip);
+        websocket(inner, stream, req.rest, ip.to_string());
     } else {
-        http(&inner, stream, req, &ip);
+        http(&inner, stream, req, ip);
     }
 }
 
@@ -816,6 +886,65 @@ mod tests {
         assert_eq!(next(&mut ws, "pong")["t"], 5);
         assert_eq!(srv.clients().len(), 1);
         assert_eq!(srv.clients()[0].name, "Test");
+        srv.stop();
+    }
+
+    #[test]
+    fn revoke_disconnects_live_session() {
+        let (srv, pairing, port) = server();
+        let mut ws = connect(port);
+        let hello = format!(r#"{{"v":1,"type":"hello","id":"1","code":"{}","client":{{"name":"Test"}}}}"#, pairing.code());
+        ws.send(Message::Text(hello)).unwrap();
+        next(&mut ws, "hello_ok");
+        // Komenda działa, dopóki telefon jest sparowany.
+        ws.send(Message::Text(r#"{"v":1,"type":"command","id":"c1","name":"AP_MASTER"}"#.into())).unwrap();
+        assert_eq!(next(&mut ws, "ack")["id"], "c1");
+        assert_eq!(srv.clients().len(), 1);
+
+        // Unieważnienie musi odciąć już otwarte połączenie, nie tylko przyszłe parowania.
+        pairing.revoke_all();
+        srv.drop_revoked();
+        let mut gone = false;
+        for _ in 0..40 {
+            if srv.clients().is_empty() {
+                gone = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(gone, "sesja unieważnionego telefonu nadal otwarta");
+        srv.stop();
+    }
+
+    #[test]
+    fn one_address_cannot_take_all_slots() {
+        let (srv, _p, port) = server();
+        let idle: Vec<TcpStream> = (0..MAX_CONNECTIONS_PER_IP).map(|_| TcpStream::connect(("127.0.0.1", port)).unwrap()).collect();
+        let wait = |want: usize| {
+            let end = Instant::now() + Duration::from_secs(3);
+            while Instant::now() < end && srv.inner.conns.lock().values().sum::<usize>() != want {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            assert_eq!(srv.inner.conns.lock().values().sum::<usize>(), want);
+        };
+        wait(MAX_CONNECTIONS_PER_IP);
+        // Nadmiarowe połączenie jest od razu zamykane.
+        let mut extra = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        extra.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        assert!(matches!(extra.read(&mut [0u8; 8]), Ok(0) | Err(_)));
+        // Inny adres nadal ma miejsce, a zwolnione wraca do puli.
+        assert!(ConnGuard::acquire(&srv.inner, "10.0.0.9".into()).is_some());
+        drop(idle);
+        wait(0);
+        srv.stop();
+    }
+
+    #[test]
+    fn rejects_browser_origin() {
+        let (srv, _p, port) = server();
+        let mut req = format!("ws://127.0.0.1:{port}/").into_client_request().unwrap();
+        req.headers_mut().insert("Origin", "https://evil.example".parse().unwrap());
+        assert!(tungstenite::connect(req).is_err(), "połączenie WS z nagłówkiem Origin musi być odrzucone");
         srv.stop();
     }
 

@@ -1,15 +1,18 @@
 //! Pogoda na karcie Mapa: radar opadów z RainViewer (bez klucza, kafelki do poziomu 7) i METAR-y stacji
 //! z widocznego obszaru z NOAA. Pobieranie w tle; po nadejściu danych mapa rysuje się od nowa
-//! (licznik [`crate::map::TILES_SERIAL`]).
+//! (licznik [`crate::map::TILES_SERIAL`]). Tak samo ruch w sieciach VATSIM i IVAO.
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use opentakeoff_core::aero::traffic::{self, Traffic};
 use opentakeoff_core::aero::weather::{self, Metar};
 use parking_lot::Mutex;
 
 const RADAR_TTL: Duration = Duration::from_secs(300);
+/// Sieci odświeżają dane co ok. 15 s, ale plik jest duży (cały świat), więc wystarczy raz na minutę.
+const TRAFFIC_TTL: Duration = Duration::from_secs(60);
 const METAR_TTL: Duration = Duration::from_secs(600);
 /// Największy obszar (w stopniach szerokości), dla którego pobieramy METAR-y – dalej trzeba przybliżyć.
 const METAR_MAX_SPAN: f64 = 24.0;
@@ -146,6 +149,53 @@ pub fn metars() -> Arc<Vec<Metar>> {
 pub fn metar_status() -> (usize, bool, bool, bool) {
     let m = METARS.lock();
     (m.list.as_ref().map_or(0, |l| l.len()), m.busy, m.error.is_some(), m.too_wide)
+}
+
+struct TrafficState {
+    at: Option<Instant>,
+    busy: bool,
+    data: Option<Arc<Traffic>>,
+    /// Chwila, z której pochodzą dane – starsze niż kilka minut znikają z mapy.
+    loaded: Option<Instant>,
+}
+
+static TRAFFIC: Mutex<TrafficState> = Mutex::new(TrafficState { at: None, busy: false, data: None, loaded: None });
+
+/// Pilnuje świeżości ruchu VATSIM/IVAO; wołane tylko przy włączonej warstwie i otwartej mapie.
+pub fn ensure_traffic() {
+    {
+        let mut t = TRAFFIC.lock();
+        if t.loaded.is_some_and(|l| l.elapsed() > TRAFFIC_TTL * 5) {
+            t.data = None;
+        }
+        if t.busy || t.at.is_some_and(|a| a.elapsed() < TRAFFIC_TTL) {
+            return;
+        }
+        t.busy = true;
+    }
+    std::thread::spawn(|| {
+        let res = traffic::fetch();
+        let mut t = TRAFFIC.lock();
+        t.busy = false;
+        t.at = Some(Instant::now());
+        if let Ok(d) = res {
+            t.data = Some(Arc::new(d));
+            t.loaded = t.at;
+        }
+        drop(t);
+        bump();
+    });
+}
+
+/// Ostatnio pobrany ruch; None – jeszcze nie ma danych albo są za stare.
+pub fn traffic() -> Option<Arc<Traffic>> {
+    TRAFFIC.lock().data.clone()
+}
+
+/// Trwa pierwsze (albo ponowne po błędzie) pobieranie.
+pub fn traffic_busy() -> bool {
+    let t = TRAFFIC.lock();
+    t.busy || t.at.is_none()
 }
 
 /// Kolor kategorii lotu (ARGB) – jak na mapach lotniczych: VFR zielony, MVFR niebieski, IFR czerwony, LIFR fiolet.

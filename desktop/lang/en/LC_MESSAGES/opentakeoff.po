@@ -5628,3 +5628,18 @@ msgstr "Volume"
 
 msgid "Wypróbuj"
 msgstr "Try it"
+
+msgid "VATSIM/IVAO: {n} samolotów"
+msgstr "VATSIM/IVAO: {n} aircraft"
+
+msgid "VATSIM/IVAO: pobieranie…"
+msgstr "VATSIM/IVAO: loading…"
+
+msgid "VATSIM/IVAO niedostępne"
+msgstr "VATSIM/IVAO unavailable"
+
+msgid "Samoloty i kontrolerzy z sieci VATSIM i IVAO, odświeżane co minutę; kliknij samolot albo lotnisko z kontrolerem, aby zobaczyć trasę, częstotliwości i ATIS"
+msgstr "Aircraft and controllers from the VATSIM and IVAO networks, refreshed every minute; click an aircraft or a staffed airport to see the route, frequencies and ATIS"
+
+msgid "Archiwum dziennika jest za duże"
+msgstr "The logbook archive is too large"

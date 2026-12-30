@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 use super::model::{FlightLog, TrackPoint};
 
 const SCALE: f64 = 100_000.0;
+/// Górny limit rozmiaru dziennika po rozpakowaniu gzipa. Chroni przed „bombą dekompresyjną":
+/// mały plik rozprężający się do gigabajtów przy synchronizacji dziennika z telefonem.
+const MAX_DECODED: u64 = 128 * 1024 * 1024;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -152,7 +155,12 @@ pub fn encode(flights: &[FlightLog]) -> Vec<u8> {
 pub fn decode(bytes: &[u8]) -> Result<Vec<FlightLog>, String> {
     let text = if bytes.len() > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b {
         let mut s = String::new();
-        GzDecoder::new(bytes).read_to_string(&mut s).map_err(|e| e.to_string())?;
+        // Czytamy najwyżej MAX_DECODED (+1 bajt, żeby wykryć przekroczenie), więc pamięć jest ograniczona
+        // niezależnie od tego, jak bardzo spręża się wejście.
+        GzDecoder::new(bytes).take(MAX_DECODED + 1).read_to_string(&mut s).map_err(|e| e.to_string())?;
+        if s.len() as u64 > MAX_DECODED {
+            return Err(crate::lang::tr("Archiwum dziennika jest za duże").into());
+        }
         s
     } else {
         String::from_utf8(bytes.to_vec()).map_err(|e| e.to_string())?
@@ -224,6 +232,19 @@ mod tests {
         gz.read_to_string(&mut s).unwrap();
         assert!(s.contains("\"track\":[]"));
         assert!(!s.contains("\"to\":null"));
+    }
+
+    #[test]
+    fn rejects_decompression_bomb() {
+        // Mały plik gzip rozprężający się powyżej limitu nie może zjeść całej pamięci.
+        let mut gz = GzEncoder::new(Vec::new(), Compression::best());
+        let chunk = vec![b' '; 1 << 20];
+        for _ in 0..(MAX_DECODED / (1 << 20) + 2) {
+            gz.write_all(&chunk).unwrap();
+        }
+        let bomb = gz.finish().unwrap();
+        assert!(bomb.len() < 1 << 20, "bomba jest mała po spakowaniu: {} B", bomb.len());
+        assert!(decode(&bomb).is_err(), "zbyt duże archiwum odrzucone");
     }
 
     #[test]
