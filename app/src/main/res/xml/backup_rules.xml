@@ -3,6 +3,4 @@
      zapasowej (osobny DataStore „link_tokens”, patrz Prefs.kt). Ustawienia i dziennik lotów kopiują się normalnie. -->
 <full-backup-content>
     <exclude domain="file" path="datastore/link_tokens.preferences_pb" />
-    <!-- Token dostępu do aplikacji (AccessStore) -->
-    <exclude domain="sharedpref" path="access.xml" />
 </full-backup-content>

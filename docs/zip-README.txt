@@ -88,7 +88,8 @@ supported the project:
 
 Put your e-mail address in the message, or send it to
 kontakt@redzikowski.com. One access works in LiDAR Terrain Manager,
-OpenTakeoff, FS Addon Toolkit and FS Opendata Scenery.
+OpenTakeoff, FS Addon Toolkit and FS Opendata Scenery. The code is for
+the Windows program; the Android app works without it.
 
 I make these apps alone, after hours. Giving away that much time and often
 getting negative ratings in return was no longer worth it, so I keep
@@ -122,7 +123,8 @@ jego adres IP) -> wpisz 6-cyfrowy kod z karty "Telefony" w programie na PC.
 Dla wspierających: aplikację może pobrać każdy, ale bez kodu z maila nie da się
 jej aktywować. Dostęp dostają osoby, które wsparły projekt. Swój adres e-mail wpisz
 w wiadomości przy wsparciu albo wyślij na kontakt@redzikowski.com. Dotychczasowe
-loty wyeksportujesz z ekranu aktywacji bez kodu.
+loty wyeksportujesz z ekranu aktywacji bez kodu. Kod dotyczy programu na Windows,
+aplikacja na telefonie działa bez niego.
 
 Aktualizacje: obie aplikacje same sprawdzają nowe wersje i instalują je
 na miejscu starej - dziennik i ustawienia zostają. Pobierasz tylko raz.

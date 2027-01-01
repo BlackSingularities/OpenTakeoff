@@ -5755,8 +5755,8 @@ msgstr "Más en la web"
 msgid "Jeden dostęp, cztery aplikacje"
 msgstr "Un acceso, cuatro aplicaciones"
 
-msgid "Ten sam dostęp działa w aplikacjach LiDAR Terrain Manager, OpenTakeoff, FS Addon Toolkit i FS Opendata Scenery. Kod wpisany w jednej odblokowuje pozostałe na tym komputerze. OpenTakeoff na telefonie prosi o osobny kod, na ten sam adres."
-msgstr "El mismo acceso sirve para LiDAR Terrain Manager, OpenTakeoff, FS Addon Toolkit y FS Opendata Scenery. Un código introducido en una desbloquea las demás en este ordenador. OpenTakeoff en el teléfono pide su propio código, enviado a la misma dirección."
+msgid "Ten sam dostęp działa w aplikacjach LiDAR Terrain Manager, OpenTakeoff, FS Addon Toolkit i FS Opendata Scenery. Kod wpisany w jednej odblokowuje pozostałe na tym komputerze. OpenTakeoff na telefonie działa bez kodu."
+msgstr "El mismo acceso sirve para LiDAR Terrain Manager, OpenTakeoff, FS Addon Toolkit y FS Opendata Scenery. Un código introducido en una desbloquea las demás en este ordenador. OpenTakeoff en el teléfono funciona sin código."
 
 msgid "Dlaczego nie za darmo, jak dotąd?"
 msgstr "¿Por qué ya no es gratis sin más?"

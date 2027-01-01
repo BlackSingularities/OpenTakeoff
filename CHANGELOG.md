@@ -1,3 +1,7 @@
+## 3.16.1
+
+- Android: aplikacja na telefonie działa bez kodu, także po aktualizacji z 3.16.0. Kod z maila aktywuje tylko program na Windows.
+
 ## 3.16.0
 
 - Windows i Android: OpenTakeoff jest teraz aplikacją dla osób, które wspierają projekt. Pobrać może ją każdy, a do działania potrzebuje kodu z maila.

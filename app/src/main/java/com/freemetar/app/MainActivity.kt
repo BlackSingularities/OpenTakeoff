@@ -88,7 +88,6 @@ import com.freemetar.app.ui.screens.MapScreen
 import com.freemetar.app.ui.screens.HomeScreen
 import com.freemetar.app.ui.screens.SettingsScreen
 import com.freemetar.app.ui.screens.ToolsScreen
-import com.freemetar.app.ui.screens.AccessScreen
 import com.freemetar.app.ui.screens.WelcomeScreen
 import androidx.compose.runtime.collectAsState
 import com.freemetar.app.ui.theme.Fm
@@ -156,14 +155,6 @@ class MainActivity : ComponentActivity() {
                     val style = if (night) SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                     else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                     enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-                }
-
-                // Bez dostępu (donationware) tylko ekran aktywacji z eksportem lotów i aktualizacją
-                val access by vm.access.state.collectAsStateWithLifecycle()
-                if (!access.open) {
-                    UpdateDialog(vm)
-                    AccessScreen(vm)
-                    return@OpenTakeoffTheme
                 }
 
                 val nav = rememberNavController()

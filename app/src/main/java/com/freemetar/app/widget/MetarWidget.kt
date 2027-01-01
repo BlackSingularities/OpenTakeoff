@@ -102,14 +102,6 @@ class MetarWidget : AppWidgetProvider() {
                 // load() sam zapamiętuje ostatni lot
                 runCatching { FlightLogStore(c).load() }
             }
-            // Bez dostępu widżet tylko zaprasza do aplikacji (dotknięcie otwiera ekran aktywacji)
-            if (!com.freemetar.app.data.AccessStore(c).isOpen()) {
-                ids.forEach { id ->
-                    val icao = airport(c, id) ?: settings.favorites.firstOrNull() ?: "EPWA"
-                    runCatching { AppWidgetManager.getInstance(c).updateAppWidget(id, views(c, id, icao, null, false, settings).apply { setTextViewText(R.id.widget_summary, loc("access.widget")) }) }
-                }
-                return
-            }
             val airports = ids.associateWith { airport(c, it) ?: settings.favorites.firstOrNull() ?: "EPWA" }
             val manager = AppWidgetManager.getInstance(c)
             val metars = runCatching { WeatherApi.metars(airports.values.toSet(), hours = 3, timeoutMs = 8_000) }.getOrNull()

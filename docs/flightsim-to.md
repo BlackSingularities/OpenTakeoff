@@ -82,7 +82,7 @@ opentakeoff, android, phone, tablet, companion app, second screen, efb, pfd, nd,
 
 ### Good to know
 
-- 💸 **Made for supporters**: anyone can download it, but it cannot be activated without a code sent by e-mail. Access is for people who have supported the project: [buy me a coffee](https://buycoffee.to/adamredzikowski) ☕ or [PayPal](https://paypal.me/AdamRedzikowski), with your e-mail address in the message (or sent to kontakt@redzikowski.com). One access also works in LiDAR Terrain Manager, FS Addon Toolkit and FS Opendata Scenery. I make these apps alone, after hours; giving away that much time and often getting negative ratings in return was no longer worth it.
+- 💸 **Made for supporters**: anyone can download it, but it cannot be activated without a code sent by e-mail. Access is for people who have supported the project: [buy me a coffee](https://buycoffee.to/adamredzikowski) ☕ or [PayPal](https://paypal.me/AdamRedzikowski), with your e-mail address in the message (or sent to kontakt@redzikowski.com). The code is for the Windows program; the Android app works without it. One access also works in LiDAR Terrain Manager, FS Addon Toolkit and FS Opendata Scenery. I make these apps alone, after hours; giving away that much time and often getting negative ratings in return was no longer worth it.
 - 📤 **Already have flights in it?** They stay on your PC and phone, and you can export them from the activation screen without a code.
 - 🔒 **Private**: flights and logbook stay on your PC and phone; sim data travels only over your own network.
 - 🌍 **Open data**: weather from aviationweather.gov (NOAA), airports from OurAirports, winds aloft from Open-Meteo, maps from OpenStreetMap / OpenFreeMap, radar from RainViewer, charts from the FAA.
@@ -113,7 +113,7 @@ A: Both devices must be on the same Wi-Fi/home network (not a guest network), an
 A: No. Both apps check for new versions themselves and install them in place, keeping your logbook and settings.
 
 **Q: Does it cost anything or collect my data?**
-A: It is made for the people who support it. Downloading is free, but activating it needs a code sent by e-mail to people who have supported the project (buycoffee.to/adamredzikowski or paypal.me/AdamRedzikowski). Only your e-mail address, the app version and the device name are sent to redzikowski.com to check access. Flights stay on your devices.
+A: It is made for the people who support it. Downloading is free, but activating the Windows program needs a code sent by e-mail to people who have supported the project (buycoffee.to/adamredzikowski or paypal.me/AdamRedzikowski). The Android app needs no code. Only your e-mail address, the app version and the device name are sent to redzikowski.com to check access. Flights stay on your devices.
 
 **Q: I used it before. What about my flights?**
 A: They are still there. Export them from the activation screen, no code needed.

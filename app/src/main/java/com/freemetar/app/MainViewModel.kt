@@ -104,14 +104,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Ustawienia wczytane z dysku — do tego czasu [settings] ma wartości domyślne (np. welcomeShown = false). */
     val settingsLoaded: StateFlow<Boolean> = prefs.settings.map { true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    /** Aktywacja kodem z maila; utrata dostępu kończy zapis lotu (trafia do dziennika) i rozłącza symulator. */
-    val access = com.freemetar.app.data.Access(app, viewModelScope) { onAccessLost() }
-
-    private fun onAccessLost() {
-        if (recorder.recording) stopRecording()
-        linkDisconnect()
-    }
-
     private val flightLogStore = FlightLogStore(app)
 
     private val _db = MutableStateFlow<DbState>(DbState.Idle)
@@ -209,17 +201,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ctx.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter().use { w -> w.write(com.freemetar.app.data.link.FlightExport.gpx(f)) }
             }
         }.onSuccess { _flightMessage.value = loc("main_view_model.flight_track_saved_as_gpx") }
-            .onFailure { _flightMessage.value = loc("main_view_model.file_not_saved", it.message) }
-    }
-
-    /** Cały dziennik jako GPX: jeden ślad na lot, do otwarcia w innych programach. */
-    fun exportAllGpx(ctx: android.content.Context, uri: Uri) = viewModelScope.launch {
-        val flights = _flightLogs.value
-        runCatching {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                ctx.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter().use { com.freemetar.app.data.link.FlightExport.gpx(flights, it) }
-            }
-        }.onSuccess { _flightMessage.value = loc("main_view_model.exported", flightCount(flights.size), flights.size) }
             .onFailure { _flightMessage.value = loc("main_view_model.file_not_saved", it.message) }
     }
 
@@ -551,7 +532,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val nearMe = _nearMe.asStateFlow()
 
     init {
-        access.start()
+        // Token z wersji 3.16.0, która prosiła o kod także na telefonie
+        app.deleteSharedPreferences("access")
         loadDb(force = false)
         startLinkWatchers()
         startAutoRefresh()

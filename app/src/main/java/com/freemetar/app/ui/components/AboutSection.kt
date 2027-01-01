@@ -115,13 +115,6 @@ fun AboutSection(vm: MainViewModel) {
             )
         }
 
-        // Dostęp: kto jest zalogowany i wylogowanie
-        val access by vm.access.state.collectAsStateWithLifecycle()
-        if (access.user.isNotEmpty()) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(loc("access.signed_in", access.user), color = c.ink2, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            OutlinedButton({ vm.access.signOut() }) { Text(loc("access.sign_out")) }
-        }
-
         // Odnośniki
         Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             LinkRow(Icons.Outlined.LocalCafe, loc("about_section.buy_me_a_coffee"),

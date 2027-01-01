@@ -86,7 +86,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Zrzut ekranu aktywacji
+      - name: Zrzut ekranu startowego
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
