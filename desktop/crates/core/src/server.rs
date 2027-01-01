@@ -144,6 +144,8 @@ impl LinkServer {
     /// Otwiera port i zaczyna przyjmować połączenia. Błąd = port zajęty (np. działa drugi program).
     pub fn start(&self, port: u16) -> std::io::Result<u16> {
         let listener = TcpListener::bind(("0.0.0.0", port))?;
+        // Ponowny start po stop() (program odblokowany po utracie dostępu)
+        self.inner.stop.store(false, Ordering::SeqCst);
         let port = listener.local_addr()?.port();
         self.inner.port.store(port, Ordering::SeqCst);
         let inner = self.inner.clone();

@@ -5643,3 +5643,123 @@ msgstr "Aviones y controladores de las redes VATSIM e IVAO, actualizados cada mi
 
 msgid "Archiwum dziennika jest za duże"
 msgstr "El archivo del diario es demasiado grande"
+
+msgid "Brak połączenia z redzikowski.com. Sprawdź internet i spróbuj ponownie."
+msgstr "No se puede conectar con redzikowski.com. Comprueba tu conexión a internet e inténtalo de nuevo."
+
+msgid "Ten adres nie ma jeszcze dostępu. Wesprzyj projekt i podaj adres w wiadomości albo napisz na kontakt@redzikowski.com."
+msgstr "Esta dirección aún no tiene acceso. Apoya el proyecto e indica la dirección en el mensaje, o escribe a kontakt@redzikowski.com."
+
+msgid "Twój dostęp się skończył. Wesprzyj projekt, żeby go odnowić, albo napisz na kontakt@redzikowski.com."
+msgstr "Tu acceso ha terminado. Apoya el proyecto para renovarlo o escribe a kontakt@redzikowski.com."
+
+msgid "Kod wygasł. Poproś o nowy."
+msgstr "El código ha caducado. Pide uno nuevo."
+
+msgid "Zły kod. Sprawdź najnowszy e-mail i wpisz 6 cyfr jeszcze raz."
+msgstr "Código incorrecto. Mira el último correo y escribe de nuevo los 6 dígitos."
+
+msgid "Dostęp na tym komputerze wygasł albo został wylogowany. Wpisz kod ponownie."
+msgstr "El acceso en este ordenador ha caducado o se ha cerrado la sesión. Introduce un código de nuevo."
+
+msgid "Za dużo prób. Spróbuj ponownie za 15 minut."
+msgstr "Demasiados intentos. Inténtalo de nuevo en 15 minutos."
+
+msgid "Serwer odrzucił zapytanie. Spróbuj ponownie później."
+msgstr "El servidor ha rechazado la solicitud. Inténtalo más tarde."
+
+msgid "Wpisz swój adres e-mail."
+msgstr "Escribe tu dirección de correo."
+
+msgid "Kod ma 6 cyfr."
+msgstr "El código tiene 6 dígitos."
+
+msgid "Aktywowano. Ten dostęp działa też w pozostałych aplikacjach do MSFS na tym komputerze."
+msgstr "Activado. Este acceso también funciona en las demás aplicaciones para MSFS de este ordenador."
+
+msgid "Wylogować? Program i pozostałe aplikacje do MSFS na tym komputerze poproszą o nowy kod. Dziennik lotów zostaje na dysku."
+msgstr "¿Cerrar sesión? Este programa y las demás aplicaciones para MSFS de este ordenador pedirán un código nuevo. El diario de vuelos se queda en el disco."
+
+msgid "Wyloguj"
+msgstr "Cerrar sesión"
+
+msgid "Dostęp: {}"
+msgstr "Acceso: {}"
+
+msgid "Jeden dostęp działa w LiDAR Terrain Managerze, OpenTakeoff, FS Addon Toolkit i FS Opendata Scenery"
+msgstr "Un solo acceso sirve para LiDAR Terrain Manager, OpenTakeoff, FS Addon Toolkit y FS Opendata Scenery"
+
+msgid "Aktywuj OpenTakeoff"
+msgstr "Activa OpenTakeoff"
+
+msgid "Sprawdzam dostęp…"
+msgstr "Comprobando el acceso…"
+
+msgid "Wpisz adres e-mail, który ma dostęp. Przyjdzie na niego 6-cyfrowy kod."
+msgstr "Escribe la dirección de correo que tiene acceso. Recibirás en ella un código de 6 dígitos."
+
+msgid "Twój adres e-mail"
+msgstr "Tu dirección de correo"
+
+msgid "Wpisz kod z maila wysłanego na {}. Nowy kod jest ważny 15 minut."
+msgstr "Escribe el código del correo enviado a {}. Un código nuevo es válido durante 15 minutos."
+
+msgid "Wysyłam…"
+msgstr "Enviando…"
+
+msgid "Wyślij kod"
+msgstr "Enviar código"
+
+msgid "Mam już kod"
+msgstr "Ya tengo un código"
+
+msgid "Sprawdzam…"
+msgstr "Comprobando…"
+
+msgid "Aktywuj"
+msgstr "Activar"
+
+msgid "Wyślij nowy kod"
+msgstr "Enviar un código nuevo"
+
+msgid "Zmień adres"
+msgstr "Cambiar dirección"
+
+msgid "Twoje loty zostają u Ciebie"
+msgstr "Tus vuelos siguen siendo tuyos"
+
+msgid "W dzienniku na tym komputerze: {}. Możesz je wyeksportować bez kodu."
+msgstr "En el diario de este ordenador: {}. Puedes exportarlos sin código."
+
+msgid "Dziennik na tym komputerze jest pusty. Gdy pojawią się w nim loty, wyeksportujesz je także bez kodu."
+msgstr "El diario de este ordenador está vacío. Cuando tenga vuelos, también podrás exportarlos sin código."
+
+msgid "Kopia zapasowa (.oab)"
+msgstr "Copia de seguridad (.oab)"
+
+msgid "Lista lotów (CSV)"
+msgstr "Lista de vuelos (CSV)"
+
+msgid "Trasy (KML)"
+msgstr "Rutas (KML)"
+
+msgid "Donationware: pobierzesz swobodnie, uruchomisz z kodem z maila"
+msgstr "Donationware: descarga libre, activación con un código por correo"
+
+msgid "Aplikację może pobrać każdy, ale bez kodu z maila nie da się jej aktywować. Dostęp dostają osoby, które wsparły projekt. Przy wsparciu wpisz w wiadomości swój adres e-mail albo wyślij go na kontakt@redzikowski.com. Dopisuję go ręcznie, zwykle w ciągu doby."
+msgstr "Cualquiera puede descargar la aplicación, pero no se puede activar sin un código recibido por correo. El acceso es para quienes han apoyado el proyecto. Al hacerlo, escribe tu correo en el mensaje o envíalo a kontakt@redzikowski.com. Lo añado a mano, normalmente en un día."
+
+msgid "Więcej na stronie"
+msgstr "Más en la web"
+
+msgid "Jeden dostęp, cztery aplikacje"
+msgstr "Un acceso, cuatro aplicaciones"
+
+msgid "Ten sam dostęp działa w aplikacjach LiDAR Terrain Manager, OpenTakeoff, FS Addon Toolkit i FS Opendata Scenery. Kod wpisany w jednej odblokowuje pozostałe na tym komputerze. OpenTakeoff na telefonie prosi o osobny kod, na ten sam adres."
+msgstr "El mismo acceso sirve para LiDAR Terrain Manager, OpenTakeoff, FS Addon Toolkit y FS Opendata Scenery. Un código introducido en una desbloquea las demás en este ordenador. OpenTakeoff en el teléfono pide su propio código, enviado a la misma dirección."
+
+msgid "Dlaczego nie za darmo, jak dotąd?"
+msgstr "¿Por qué ya no es gratis sin más?"
+
+msgid "Robię te aplikacje sam, po godzinach. Wkładałem w nie mnóstwo czasu bez żadnego zwrotu, a w zamian często dostawałem negatywne oceny. W takiej formie ta praca przestała być tego warta, więc rozwijam je dalej dla osób, które ją wspierają."
+msgstr "Hago estas aplicaciones solo, en mi tiempo libre. Les dediqué muchísimo tiempo sin nada a cambio y, en su lugar, recibía a menudo valoraciones negativas. Así el trabajo dejó de merecer la pena, por lo que sigo desarrollándolas para quienes lo apoyan."

@@ -1127,6 +1127,15 @@ export global App {
     in property <int> cl-current;
     in property <[ClItemV]> cl-items;
     in property <bool> cl-has-next;
+    // Dostęp (donationware): 0 – program odblokowany, 1 – sprawdzanie, 2 – adres e-mail, 3 – kod z maila
+    in property <int> access-state: 1;
+    in property <bool> access-busy;
+    in property <string> access-error;
+    in property <string> access-user;
+    in-out property <string> access-email;
+    in-out property <string> access-code;
+    in property <bool> access-has-flights;
+    in property <string> access-flights;
     // OBS i aktualizacje
     in property <string> obs-base;
     in property <bool> obs-lan;

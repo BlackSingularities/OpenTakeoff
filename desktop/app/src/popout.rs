@@ -124,6 +124,9 @@ fn close(kind: i32) {
 
 /// Start programu: okna otwarte przy poprzednim zamknięciu.
 pub fn restore() {
+    if !crate::access::unlocked() {
+        return;
+    }
     let list = state().borrow().s.popouts.clone();
     for c in &list {
         if (0..KINDS).contains(&c.kind) {

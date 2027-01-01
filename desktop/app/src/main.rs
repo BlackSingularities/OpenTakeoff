@@ -5,6 +5,7 @@
 slint::include_modules!();
 
 mod abbr;
+mod access;
 mod analysis;
 mod app;
 mod avionics;
@@ -270,7 +271,8 @@ fn main() {
 
     // Diagnostyka: OPENTAKEOFF_SIMULATION=1 – lot testowy bez zmiany ustawień
     let sim = settings.simulation || std::env::var("OPENTAKEOFF_SIMULATION").is_ok_and(|v| v == "1");
-    let host = host::Host::start(sim, settings.sim_kind as i64, &settings.xplane_host, (settings.remote_host.as_str(), settings.remote_token.as_str()), settings.look_sensitivity, settings.record_flights, settings.interval_ms());
+    let active = access::init();
+    let host = host::Host::start(sim, settings.sim_kind as i64, &settings.xplane_host, (settings.remote_host.as_str(), settings.remote_token.as_str()), settings.look_sensitivity, settings.record_flights, settings.interval_ms(), active);
     host.set_sync_enabled(settings.auto_sync);
     let ui = AppWindow::new().expect("okno");
     win::watch_first_frame(&ui);
@@ -349,20 +351,11 @@ fn main() {
     }
     ui.on_key(|_, _, _| false);
     // Nakładki, plan z SimBrief i zrzuty – po pokazaniu okna (lista ekranów pochodzi z okna)
-    slint::Timer::single_shot(Duration::from_millis(700), || {
-        overlays::refresh_monitors();
-        overlays::push_settings();
-        simbrief::load_saved();
-        shots::refresh();
-        overlays::apply();
-        popout::restore();
-        // Pierwsze uruchomienie: przewodnik
-        if !state().borrow().s.welcome_done {
-            if let Some(u) = app::ui() {
-                u.global::<App>().set_welcome_step(0);
-            }
-        }
-    });
+    // Bez dostępu dopiero po aktywacji (access::unlock)
+    if active {
+        slint::Timer::single_shot(Duration::from_millis(700), start_ui);
+    }
+    access::begin(&ui);
     {
         let w = ui.as_weak();
         ui.window().on_close_requested(move || {
@@ -393,6 +386,22 @@ fn main() {
             let Some(ui) = w.upgrade() else { return };
             gpu::tick(&ui);
             tick += 1;
+            // Druga kopia programu albo zasobnik: pokaż okno
+            if win::show_requested() || tray.take_show() {
+                let _ = ui.show();
+                win::bring_to_front(&ui);
+            }
+            if tray.take_quit() {
+                quit();
+            }
+            if tick % 40 == 0 {
+                access::poll();
+            }
+            // Bez dostępu działa tylko ekran aktywacji (eksport i aktualizacje z poleceń)
+            if !access::unlocked() {
+                last_frame = Instant::now();
+                return;
+            }
             let dt = last_frame.elapsed().as_secs_f64();
             last_frame = Instant::now();
             // Skala ekranu (mapy rysowane w pikselach fizycznych)
@@ -500,14 +509,6 @@ fn main() {
                     app::refresh_watchlist(true);
                 }
             }
-            // Druga kopia programu albo zasobnik: pokaż okno
-            if win::show_requested() || tray.take_show() {
-                let _ = ui.show();
-                win::bring_to_front(&ui);
-            }
-            if tray.take_quit() {
-                quit();
-            }
         });
     }
 
@@ -515,7 +516,6 @@ fn main() {
     app::refresh_logbook();
     app::refresh_stats();
     app::refresh_watchlist(false);
-    load_airports(false);
     {
         // Sprawdzenie aktualizacji po starcie (w tle, bez komunikatu przy braku)
         let t = slint::Timer::default();
@@ -568,6 +568,27 @@ fn main() {
     gpu::run(&ui);
     state().borrow().host.shutdown();
     log::info("Koniec pracy");
+}
+
+/// Nakładki, okna przyrządów, plan, baza lotnisk i przewodnik – gdy program jest odblokowany
+/// (na starcie albo po aktywacji).
+fn start_ui() {
+    if !access::unlocked() {
+        return;
+    }
+    overlays::refresh_monitors();
+    overlays::push_settings();
+    simbrief::load_saved();
+    shots::refresh();
+    overlays::apply();
+    popout::restore();
+    load_airports(false);
+    // Pierwsze uruchomienie: przewodnik
+    if !state().borrow().s.welcome_done {
+        if let Some(u) = app::ui() {
+            u.global::<App>().set_welcome_step(0);
+        }
+    }
 }
 
 /// Polecenie interfejsu wywołane z kodu (diagnostyka).

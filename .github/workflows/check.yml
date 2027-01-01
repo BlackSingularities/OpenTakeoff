@@ -35,6 +35,28 @@ jobs:
       - name: Testy
         run: cargo test --release -p opentakeoff-core -p opentakeoff-msfs -p opentakeoff
 
+      # Ekran aktywacji tak, jak widzi go nowy użytkownik (bez dostępu i bez dziennika)
+      - name: Zrzut okna
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $p = Start-Process target/release/OpenTakeoff.exe -PassThru
+          Start-Sleep 15
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [Windows.Forms.SystemInformation]::VirtualScreen
+          $img = New-Object Drawing.Bitmap $b.Width, $b.Height
+          [Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
+          $img.Save("$PWD/okno.png")
+          Get-ChildItem target/release/data/cache -Recurse -Filter *.log | Get-Content -Tail 30
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: okno-windows
+          path: desktop/okno.png
+          if-no-files-found: ignore
+          retention-days: 3
+
   android:
     runs-on: ubuntu-latest
     steps:
@@ -57,6 +79,38 @@ jobs:
 
       - name: Kompilacja i testy
         run: gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --continue
+
+      - name: KVM dla emulatora
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Zrzut ekranu aktywacji
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n com.freemetar.app/.MainActivity
+            sleep 20
+            adb exec-out screencap -p > ekran.png
+            adb logcat -d -b crash > awarie.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ekran-android
+          path: |
+            ekran.png
+            awarie.txt
+          if-no-files-found: ignore
+          retention-days: 3
 
   # Znane podatności bibliotek Rust (RUSTSEC). Podatność przerywa zadanie; biblioteki „unmaintained” i wycofane
   # wersje są tylko wypisywane.

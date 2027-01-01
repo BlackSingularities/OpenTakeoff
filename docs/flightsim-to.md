@@ -11,7 +11,7 @@ OpenTakeoff
 
 ## Short Description
 
-Free cockpit, moving map and automatic logbook for MSFS 2020/2024 and X-Plane – a full Windows app with cockpit-style instruments, SimBrief OFP, landing analysis and checklists, plus an Android app that turns your phone into a second screen, autopilot panel and yoke. No ads, no accounts, updates itself.
+Donationware: cockpit, moving map and automatic logbook for MSFS 2020/2024 and X-Plane – a full Windows app with cockpit-style instruments, SimBrief OFP, landing analysis and checklists, plus an Android app that turns your phone into a second screen, autopilot panel and yoke. Free to download, activated with a code from an e-mail for people who support the project.
 
 ## Compatibility
 
@@ -23,7 +23,7 @@ Cockpit & Controls (Utilities)
 
 ## Keywords (Search Keywords)
 
-opentakeoff, android, phone, tablet, companion app, second screen, efb, pfd, nd, ecam, eicas, autopilot, moving map, logbook, landing rate, landing analysis, simbrief, ofp, checklists, metar, atis, x-plane, obs, stream overlay, free
+opentakeoff, android, phone, tablet, companion app, second screen, efb, pfd, nd, ecam, eicas, autopilot, moving map, logbook, landing rate, landing analysis, simbrief, ofp, checklists, metar, atis, x-plane, obs, stream overlay, donationware
 
 ---
 
@@ -82,7 +82,8 @@ opentakeoff, android, phone, tablet, companion app, second screen, efb, pfd, nd,
 
 ### Good to know
 
-- 💸 **Completely free**: no ads, no accounts, no subscriptions, no API keys. If you enjoy it, you can [buy me a coffee](https://buycoffee.to/adamredzikowski) ☕ or support via [PayPal](https://paypal.me/AdamRedzikowski). The link is also in the Android app under *Settings → About*.
+- 💸 **Donationware**: anyone can download it, but it cannot be activated without a code sent by e-mail. Access is for people who have supported the project: [buy me a coffee](https://buycoffee.to/adamredzikowski) ☕ or [PayPal](https://paypal.me/AdamRedzikowski), with your e-mail address in the message (or sent to kontakt@redzikowski.com). One access also works in LiDAR Terrain Manager, FS Addon Toolkit and FS Opendata Scenery. I make these apps alone, after hours; giving away that much time and often getting negative ratings in return was no longer worth it.
+- 📤 **Already have flights in it?** They stay on your PC and phone, and you can export them from the activation screen without a code.
 - 🔒 **Private**: flights and logbook stay on your PC and phone; sim data travels only over your own network.
 - 🌍 **Open data**: weather from aviationweather.gov (NOAA), airports from OurAirports, winds aloft from Open-Meteo, maps from OpenStreetMap / OpenFreeMap, radar from RainViewer, charts from the FAA.
 - ⚠️ **Android only** for the phone app. There is no iOS version.
@@ -112,7 +113,10 @@ A: Both devices must be on the same Wi-Fi/home network (not a guest network), an
 A: No. Both apps check for new versions themselves and install them in place, keeping your logbook and settings.
 
 **Q: Does it cost anything or collect my data?**
-A: It's free, with no ads and no accounts. Flights stay on your devices. If you'd like to support development: buycoffee.to/adamredzikowski or paypal.me/AdamRedzikowski.
+A: It is donationware. Downloading is free, but activating it needs a code sent by e-mail to people who have supported the project (buycoffee.to/adamredzikowski or paypal.me/AdamRedzikowski). Only your e-mail address, the app version and the device name are sent to redzikowski.com to check access. Flights stay on your devices.
+
+**Q: I used it before. What about my flights?**
+A: They are still there. Export them from the activation screen, no code needed.
 
 **Q: Can I use it for streaming?**
 A: Yes. The landing card and the stream bar can be shown on the sim screen or added to OBS as browser sources with a transparent background.

@@ -40,7 +40,7 @@ class FlightArchiveTest {
         val file = java.io.File.createTempFile("flights", ".oab")
         try {
             FlightArchive.encodeTo(file.outputStream(), flights)
-            val head = java.util.zip.GZIPInputStream(file.inputStream()).bufferedReader().use { r -> CharArray(80).also { r.read(it) }.concatToString() }
+            val head = java.util.zip.GZIPInputStream(file.inputStream()).bufferedReader().use { r -> CharArray(100).also { r.read(it) }.concatToString() }
             assertTrue(head, head.startsWith("""{"app":"OpenTakeoff","format":"flights","version":2,"flights":[{"meta":{"id":"f0""""))
             val back = FlightArchive.decode(file)
             assertEquals(flights.map { it.copy(track = emptyList()) }, back.map { it.copy(track = emptyList()) })

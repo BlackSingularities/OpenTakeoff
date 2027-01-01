@@ -2,6 +2,7 @@
 //! rozgłaszanie, osie, komendy, dane nawigacyjne, tryb symulacji, drugi komputer), dziennik lotów z synchronizacją,
 //! baza lotnisk, pogoda i narzędzia, tłumaczenia, ścieżki i aktualizacje.
 
+pub mod access;
 pub mod aero;
 pub mod axes;
 pub mod commands;

@@ -1,0 +1,324 @@
+// Ekran aktywacji (donationware): adres i kod z maila, skąd wziąć dostęp oraz eksport dziennika bez kodu.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { App } from "state.slint";
+import { Button, Field, AText } from "widgets.slint";
+import { WinButton } from "titlebar.slint";
+
+component Para inherits AText {
+    abbr: false;
+    font-family: Theme.font;
+    font-size: 13px * Theme.scale;
+    color: Theme.text-dim;
+    wrap: word-wrap;
+}
+
+component Title inherits AText {
+    abbr: false;
+    font-family: Theme.cond;
+    font-size: 15px * Theme.scale;
+    font-weight: 700;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+component Box inherits Rectangle {
+    background: Theme.panel;
+    border-radius: Theme.r-big;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+        alignment: start;
+        @children
+    }
+}
+
+/// Lewa kolumna: aktywacja i własne dane.
+component Activate inherits VerticalLayout {
+    spacing: 14px;
+    alignment: start;
+    Box {
+        AText {
+            abbr: false;
+            text: @tr("Aktywuj OpenTakeoff");
+            font-family: Theme.cond;
+            font-size: 24px * Theme.scale;
+            font-weight: 700;
+            color: Theme.text;
+        }
+        if App.access-state == 1: Para {
+            text: @tr("Sprawdzam dostęp…");
+        }
+        if App.access-state == 2: Para {
+            text: @tr("Wpisz adres e-mail, który ma dostęp. Przyjdzie na niego 6-cyfrowy kod.");
+        }
+        if App.access-state == 2: Field {
+            w: parent.width - 40px;
+            height: 36px * Theme.scale;
+            text <=> App.access-email;
+            placeholder: @tr("Twój adres e-mail");
+            accepted => {
+                App.cmd("access-send", "");
+            }
+        }
+        if App.access-state == 3: Para {
+            text: @tr("Wpisz kod z maila wysłanego na {}. Nowy kod jest ważny 15 minut.", App.access-email);
+        }
+        if App.access-state == 3: Field {
+            w: parent.width - 40px;
+            height: 36px * Theme.scale;
+            mono: true;
+            text <=> App.access-code;
+            placeholder: "000000";
+            accepted => {
+                App.cmd("access-verify", "");
+            }
+            init => {
+                self.focus-input();
+            }
+        }
+        if App.access-error != "": AText {
+            abbr: false;
+            text: App.access-error;
+            font-family: Theme.font;
+            font-size: 13px * Theme.scale;
+            color: Theme.danger;
+            wrap: word-wrap;
+        }
+        if App.access-state == 2: HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button {
+                label: App.access-busy ? @tr("Wysyłam…") : @tr("Wyślij kod");
+                icon: Icons.mail;
+                primary: true;
+                enabled: !App.access-busy;
+                clicked => {
+                    App.cmd("access-send", "");
+                }
+            }
+            Button {
+                label: @tr("Mam już kod");
+                enabled: !App.access-busy;
+                clicked => {
+                    App.cmd("access-have-code", "");
+                }
+            }
+        }
+        if App.access-state == 3: HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button {
+                label: App.access-busy ? @tr("Sprawdzam…") : @tr("Aktywuj");
+                icon: Icons.lock-open;
+                primary: true;
+                enabled: !App.access-busy;
+                clicked => {
+                    App.cmd("access-verify", "");
+                }
+            }
+            Button {
+                label: @tr("Wyślij nowy kod");
+                enabled: !App.access-busy;
+                clicked => {
+                    App.cmd("access-send", "");
+                }
+            }
+            Button {
+                label: @tr("Zmień adres");
+                enabled: !App.access-busy;
+                clicked => {
+                    App.cmd("access-back", "");
+                }
+            }
+        }
+    }
+    Box {
+        Title {
+            text: @tr("Twoje loty zostają u Ciebie");
+        }
+        Para {
+            text: App.access-has-flights ? @tr("W dzienniku na tym komputerze: {}. Możesz je wyeksportować bez kodu.", App.access-flights) : @tr("Dziennik na tym komputerze jest pusty. Gdy pojawią się w nim loty, wyeksportujesz je także bez kodu.");
+        }
+        if App.access-has-flights: HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button {
+                label: @tr("Kopia zapasowa (.oab)");
+                icon: Icons.download;
+                clicked => {
+                    App.cmd("export-all", "");
+                }
+            }
+            Button {
+                label: @tr("Lista lotów (CSV)");
+                clicked => {
+                    App.cmd("export", "list");
+                }
+            }
+            Button {
+                label: @tr("Trasy (KML)");
+                clicked => {
+                    App.cmd("export", "kml-all");
+                }
+            }
+        }
+    }
+}
+
+/// Prawa kolumna: dlaczego kod i skąd go wziąć.
+component Explain inherits VerticalLayout {
+    alignment: start;
+    Box {
+        Title {
+            text: @tr("Donationware: pobierzesz swobodnie, uruchomisz z kodem z maila");
+        }
+        Para {
+            text: @tr("Aplikację może pobrać każdy, ale bez kodu z maila nie da się jej aktywować. Dostęp dostają osoby, które wsparły projekt. Przy wsparciu wpisz w wiadomości swój adres e-mail albo wyślij go na kontakt@redzikowski.com. Dopisuję go ręcznie, zwykle w ciągu doby.");
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button {
+                label: @tr("Postaw kawę");
+                icon: Icons.coffee;
+                clicked => {
+                    App.cmd("open-url", "https://buycoffee.to/adamredzikowski");
+                }
+            }
+            Button {
+                label: "PayPal";
+                icon: Icons.heart;
+                clicked => {
+                    App.cmd("open-url", "https://paypal.me/AdamRedzikowski");
+                }
+            }
+            Button {
+                label: @tr("Więcej na stronie");
+                icon: Icons.external-link;
+                clicked => {
+                    App.cmd("open-url", "https://redzikowski.com/portfolio/opentakeoff");
+                }
+            }
+        }
+        Title {
+            text: @tr("Jeden dostęp, cztery aplikacje");
+        }
+        Para {
+            text: @tr("Ten sam dostęp działa w aplikacjach LiDAR Terrain Manager, OpenTakeoff, FS Addon Toolkit i FS Opendata Scenery. Kod wpisany w jednej odblokowuje pozostałe na tym komputerze. OpenTakeoff na telefonie prosi o osobny kod, na ten sam adres.");
+        }
+        Title {
+            text: @tr("Dlaczego nie za darmo, jak dotąd?");
+        }
+        Para {
+            text: @tr("Robię te aplikacje sam, po godzinach. Wkładałem w nie mnóstwo czasu bez żadnego zwrotu, a w zamian często dostawałem negatywne oceny. W takiej formie ta praca przestała być tego warta, więc rozwijam je dalej dla osób, które ją wspierają.");
+        }
+    }
+}
+
+export component AccessScreen inherits Rectangle {
+    background: Theme.desk;
+    // Przykrywa okno programu – kliknięcia nie przechodzą pod spód
+    TouchArea { }
+    VerticalLayout {
+        Rectangle {
+            height: Theme.title-h;
+            background: Theme.chrome;
+            HorizontalLayout {
+                padding-left: 12px;
+                spacing: 8px;
+                Image {
+                    source: @image-url("../icon.png");
+                    width: 22px;
+                    height: 22px;
+                    y: (parent.height - self.height) / 2;
+                }
+                AText {
+                    abbr: false;
+                    text: "OpenTakeoff " + App.version;
+                    font-family: Theme.cond;
+                    font-size: 16px * Theme.scale;
+                    font-weight: 700;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+                TouchArea {
+                    horizontal-stretch: 1;
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                            App.win(0);
+                        }
+                    }
+                    double-clicked => {
+                        App.win(2);
+                    }
+                }
+                HorizontalLayout {
+                    WinButton {
+                        kind: 1;
+                        tip: @tr("Minimalizuj");
+                    }
+                    WinButton {
+                        kind: 2;
+                        tip: App.maximized ? @tr("Przywróć") : @tr("Maksymalizuj");
+                    }
+                    WinButton {
+                        kind: 3;
+                        tip: @tr("Zamknij");
+                    }
+                }
+            }
+        }
+        sv := ScrollView {
+            vertical-stretch: 1;
+            HorizontalLayout {
+                width: sv.visible-width;
+                alignment: center;
+                VerticalLayout {
+                    width: min(1080px * Theme.scale, sv.visible-width);
+                    padding: 24px;
+                    spacing: 14px;
+                    HorizontalLayout {
+                        spacing: 14px;
+                        Activate {
+                            width: (parent.width - 14px) / 2;
+                        }
+                        Explain {
+                            width: (parent.width - 14px) / 2;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: center;
+                        Button {
+                            label: App.update-ready ? @tr("Zainstaluj aktualizację") : @tr("Sprawdź aktualizacje");
+                            icon: Icons.refresh-cw;
+                            clicked => {
+                                App.cmd(App.update-ready ? "update-install" : "update-check", "");
+                            }
+                        }
+                        Button {
+                            label: @tr("Zgłoś błąd lub sugestię");
+                            icon: Icons.bug;
+                            clicked => {
+                                App.cmd("feedback", "");
+                            }
+                        }
+                    }
+                    if App.busy || App.update-text != "": AText {
+                        abbr: false;
+                        text: App.busy ? App.busy-text : App.update-text;
+                        horizontal-alignment: center;
+                        font-family: Theme.font;
+                        font-size: Theme.fs-small;
+                        color: Theme.text-faint;
+                    }
+                }
+            }
+        }
+    }
+}

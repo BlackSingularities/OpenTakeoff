@@ -1,3 +1,10 @@
+## 3.16.0
+
+- Windows i Android: OpenTakeoff jest teraz aplikacją donationware. Pobrać może ją każdy, ale do działania potrzebuje kodu z maila. Dostęp dostają osoby, które wsparły projekt.
+- Jeden dostęp działa w czterech aplikacjach do MSFS: LiDAR Terrain Manager, OpenTakeoff, FS Addon Toolkit i FS Opendata Scenery. Kod wpisany w jednej odblokowuje pozostałe na tym samym komputerze. Telefon prosi o własny kod na ten sam adres.
+- Dotychczasowe loty nie przepadają. Z ekranu aktywacji wyeksportujesz cały dziennik bez kodu: na Windows do .oab, CSV i KML, na Androidzie do .oab i GPX.
+- Po aktywacji program działa do 30 dni bez internetu.
+
 ## 3.15.1
 
 - Android: duży dziennik lotów nie zamyka już aplikacji przy zapisie, wczytywaniu, eksporcie i synchronizacji. Loty są zapisywane i czytane po kolei, więc potrzeba na to znacznie mniej pamięci.

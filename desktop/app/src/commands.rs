@@ -4,9 +4,14 @@
 use crate::*;
 
 pub(crate) fn cmd(ui: &AppWindow, id: &str, arg: &str) {
+    if !access::unlocked() && !access::allowed(id, arg) {
+        return;
+    }
     let app = ui.global::<App>();
     let host = state().borrow().host.clone();
     match id {
+        "access-sign-out" => confirm(tr("Wylogować? Program i pozostałe aplikacje do MSFS na tym komputerze poproszą o nowy kod. Dziennik lotów zostaje na dysku.").into(), tr("Wyloguj"), "access-sign-out", Vec::new()),
+        "access-send" | "access-verify" | "access-have-code" | "access-back" => access::cmd(ui, id),
         "tab" => {
             let t: i32 = arg.parse().unwrap_or(0);
             state().borrow_mut().s.tab = t;
@@ -329,6 +334,7 @@ pub(crate) fn cmd(ui: &AppWindow, id: &str, arg: &str) {
                     toast(trf!("Usunięto trwale: {n}", n = fmt::flights(n)));
                     app::refresh_logbook();
                 }
+                "access-sign-out" => access::cmd(ui, "access-sign-out"),
                 "revoke-all" => {
                     host.pairing.revoke_all();
                     host.server.drop_revoked();

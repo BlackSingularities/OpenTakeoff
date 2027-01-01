@@ -1,5 +1,6 @@
 OpenTakeoff {VERSION}
-Free cockpit, moving map and automatic logbook for MSFS 2020/2024 and X-Plane 11/12
+Cockpit, moving map and automatic logbook for MSFS 2020/2024 and X-Plane 11/12
+Donationware: activated with a code sent by e-mail (see section 5)
 Design and development: redzikowski.com
 
 ==============================================================================
@@ -78,13 +79,24 @@ the old app: your logbook stays.
  5. SUPPORT THE PROJECT
 ==============================================================================
 
-OpenTakeoff is free: no ads, no accounts, no subscriptions, no API keys.
-If you enjoy it, you can buy me a coffee or support via PayPal:
+OpenTakeoff is donationware. Anyone can download it, but it cannot be
+activated without a code sent by e-mail. Access is for people who have
+supported the project:
 
   https://buycoffee.to/adamredzikowski
   https://paypal.me/AdamRedzikowski
 
-The link is also in the Android app (Settings -> About).
+Put your e-mail address in the message, or send it to
+kontakt@redzikowski.com. One access works in LiDAR Terrain Manager,
+OpenTakeoff, FS Addon Toolkit and FS Opendata Scenery.
+
+I make these apps alone, after hours. Giving away that much time and often
+getting negative ratings in return was no longer worth it, so I keep
+developing them for the people who support the work.
+
+Already have flights in OpenTakeoff? Export them from the activation
+screen, no code needed.
+
 Bug reports and ideas: comments on flightsim.to, or straight from the app
 ("Report a bug or a suggestion").
 
@@ -106,6 +118,11 @@ bez symulatora wybierz "Symulacja" na górnym pasku (lot pokazowy).
 Android (opcjonalnie): skopiuj APK na telefon, otwórz i zezwól na instalację
 z tego źródła. W aplikacji: "Lot" -> wybierz komputer z listy (albo wpisz
 jego adres IP) -> wpisz 6-cyfrowy kod z karty "Telefony" w programie na PC.
+
+Donationware: aplikację może pobrać każdy, ale bez kodu z maila nie da się jej
+aktywować. Dostęp dostają osoby, które wsparły projekt. Swój adres e-mail wpisz
+w wiadomości przy wsparciu albo wyślij na kontakt@redzikowski.com. Dotychczasowe
+loty wyeksportujesz z ekranu aktywacji bez kodu.
 
 Aktualizacje: obie aplikacje same sprawdzają nowe wersje i instalują je
 na miejscu starej - dziennik i ustawienia zostają. Pobierasz tylko raz.

@@ -348,6 +348,25 @@ component SettingsRight inherits VerticalLayout {
             color: App.update-ready ? Theme.accent : Theme.text-faint;
             wrap: word-wrap;
         }
+        if App.access-user != "": HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            AText {
+                text: @tr("Dostęp: {}", App.access-user);
+                font-family: Theme.font;
+                font-size: Theme.fs;
+                color: Theme.text-dim;
+                vertical-alignment: center;
+            }
+            Button {
+                label: @tr("Wyloguj");
+                icon: Icons.log-out;
+                tip: @tr("Jeden dostęp działa w LiDAR Terrain Managerze, OpenTakeoff, FS Addon Toolkit i FS Opendata Scenery");
+                clicked => {
+                    App.cmd("access-sign-out", "");
+                }
+            }
+        }
         HorizontalLayout {
             spacing: 6px;
             alignment: start;

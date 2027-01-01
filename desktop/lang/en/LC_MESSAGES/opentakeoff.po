@@ -5643,3 +5643,123 @@ msgstr "Aircraft and controllers from the VATSIM and IVAO networks, refreshed ev
 
 msgid "Archiwum dziennika jest za duże"
 msgstr "The logbook archive is too large"
+
+msgid "Brak połączenia z redzikowski.com. Sprawdź internet i spróbuj ponownie."
+msgstr "Can't reach redzikowski.com. Check your internet connection and try again."
+
+msgid "Ten adres nie ma jeszcze dostępu. Wesprzyj projekt i podaj adres w wiadomości albo napisz na kontakt@redzikowski.com."
+msgstr "This address doesn't have access yet. Support the project and put the address in the message, or write to kontakt@redzikowski.com."
+
+msgid "Twój dostęp się skończył. Wesprzyj projekt, żeby go odnowić, albo napisz na kontakt@redzikowski.com."
+msgstr "Your access has ended. Support the project to renew it, or write to kontakt@redzikowski.com."
+
+msgid "Kod wygasł. Poproś o nowy."
+msgstr "The code has expired. Ask for a new one."
+
+msgid "Zły kod. Sprawdź najnowszy e-mail i wpisz 6 cyfr jeszcze raz."
+msgstr "Wrong code. Check the latest e-mail and type the 6 digits again."
+
+msgid "Dostęp na tym komputerze wygasł albo został wylogowany. Wpisz kod ponownie."
+msgstr "Access on this computer has expired or was signed out. Enter a code again."
+
+msgid "Za dużo prób. Spróbuj ponownie za 15 minut."
+msgstr "Too many attempts. Try again in 15 minutes."
+
+msgid "Serwer odrzucił zapytanie. Spróbuj ponownie później."
+msgstr "The server rejected the request. Try again later."
+
+msgid "Wpisz swój adres e-mail."
+msgstr "Enter your e-mail address."
+
+msgid "Kod ma 6 cyfr."
+msgstr "The code has 6 digits."
+
+msgid "Aktywowano. Ten dostęp działa też w pozostałych aplikacjach do MSFS na tym komputerze."
+msgstr "Activated. This access also works in the other MSFS apps on this computer."
+
+msgid "Wylogować? Program i pozostałe aplikacje do MSFS na tym komputerze poproszą o nowy kod. Dziennik lotów zostaje na dysku."
+msgstr "Sign out? This program and the other MSFS apps on this computer will ask for a new code. Your logbook stays on the disk."
+
+msgid "Wyloguj"
+msgstr "Sign out"
+
+msgid "Dostęp: {}"
+msgstr "Access: {}"
+
+msgid "Jeden dostęp działa w LiDAR Terrain Managerze, OpenTakeoff, FS Addon Toolkit i FS Opendata Scenery"
+msgstr "One access works in LiDAR Terrain Manager, OpenTakeoff, FS Addon Toolkit and FS Opendata Scenery"
+
+msgid "Aktywuj OpenTakeoff"
+msgstr "Activate OpenTakeoff"
+
+msgid "Sprawdzam dostęp…"
+msgstr "Checking access…"
+
+msgid "Wpisz adres e-mail, który ma dostęp. Przyjdzie na niego 6-cyfrowy kod."
+msgstr "Enter the e-mail address that has access. A 6-digit code will be sent to it."
+
+msgid "Twój adres e-mail"
+msgstr "Your e-mail address"
+
+msgid "Wpisz kod z maila wysłanego na {}. Nowy kod jest ważny 15 minut."
+msgstr "Enter the code from the e-mail sent to {}. A new code is valid for 15 minutes."
+
+msgid "Wysyłam…"
+msgstr "Sending…"
+
+msgid "Wyślij kod"
+msgstr "Send code"
+
+msgid "Mam już kod"
+msgstr "I already have a code"
+
+msgid "Sprawdzam…"
+msgstr "Checking…"
+
+msgid "Aktywuj"
+msgstr "Activate"
+
+msgid "Wyślij nowy kod"
+msgstr "Send a new code"
+
+msgid "Zmień adres"
+msgstr "Change address"
+
+msgid "Twoje loty zostają u Ciebie"
+msgstr "Your flights stay with you"
+
+msgid "W dzienniku na tym komputerze: {}. Możesz je wyeksportować bez kodu."
+msgstr "In the logbook on this computer: {}. You can export them without a code."
+
+msgid "Dziennik na tym komputerze jest pusty. Gdy pojawią się w nim loty, wyeksportujesz je także bez kodu."
+msgstr "The logbook on this computer is empty. Once it has flights, you can export them without a code too."
+
+msgid "Kopia zapasowa (.oab)"
+msgstr "Backup (.oab)"
+
+msgid "Lista lotów (CSV)"
+msgstr "Flight list (CSV)"
+
+msgid "Trasy (KML)"
+msgstr "Routes (KML)"
+
+msgid "Donationware: pobierzesz swobodnie, uruchomisz z kodem z maila"
+msgstr "Donationware: free to download, activated with a code from an e-mail"
+
+msgid "Aplikację może pobrać każdy, ale bez kodu z maila nie da się jej aktywować. Dostęp dostają osoby, które wsparły projekt. Przy wsparciu wpisz w wiadomości swój adres e-mail albo wyślij go na kontakt@redzikowski.com. Dopisuję go ręcznie, zwykle w ciągu doby."
+msgstr "Anyone can download the app, but it cannot be activated without a code from an e-mail. Access is for people who have supported the project. Put your e-mail address in the message when you support, or send it to kontakt@redzikowski.com. I add it by hand, usually within a day."
+
+msgid "Więcej na stronie"
+msgstr "More on the website"
+
+msgid "Jeden dostęp, cztery aplikacje"
+msgstr "One access, four apps"
+
+msgid "Ten sam dostęp działa w aplikacjach LiDAR Terrain Manager, OpenTakeoff, FS Addon Toolkit i FS Opendata Scenery. Kod wpisany w jednej odblokowuje pozostałe na tym komputerze. OpenTakeoff na telefonie prosi o osobny kod, na ten sam adres."
+msgstr "The same access works in LiDAR Terrain Manager, OpenTakeoff, FS Addon Toolkit and FS Opendata Scenery. A code entered in one unlocks the others on this computer. OpenTakeoff on a phone asks for its own code, sent to the same address."
+
+msgid "Dlaczego nie za darmo, jak dotąd?"
+msgstr "Why is it no longer simply free?"
+
+msgid "Robię te aplikacje sam, po godzinach. Wkładałem w nie mnóstwo czasu bez żadnego zwrotu, a w zamian często dostawałem negatywne oceny. W takiej formie ta praca przestała być tego warta, więc rozwijam je dalej dla osób, które ją wspierają."
+msgstr "I make these apps alone, after hours. I put a great deal of time into them with nothing in return, and often got negative ratings instead. In that form the work was no longer worth it, so I keep developing them for the people who support it."

@@ -68,6 +68,8 @@ pub struct Host {
     recorder: Mutex<Recorder>,
     pub record_enabled: AtomicBool,
     pub link_ok: AtomicBool,
+    /// Serwer telefonów i źródło danych działają (program ma dostęp).
+    active: AtomicBool,
     look: AtomicI64,
     events: Mutex<Vec<HostEvent>>,
     live: Mutex<Vec<LivePoint>>,
@@ -85,7 +87,7 @@ fn log_line(s: String) {
 
 impl Host {
     #[allow(clippy::too_many_arguments)]
-    pub fn start(simulation: bool, sim_kind: i64, xplane_host: &str, remote: (&str, &str), look_sensitivity: i32, record: bool, interval_ms: i64) -> Arc<Host> {
+    pub fn start(simulation: bool, sim_kind: i64, xplane_host: &str, remote: (&str, &str), look_sensitivity: i32, record: bool, interval_ms: i64, active: bool) -> Arc<Host> {
         let pairing = Arc::new(Pairing::new(Some(paths::config().join("devices.json"))));
         let axes = Arc::new(AxisController::default());
         let nav = Arc::new(NavDataService::new());
@@ -120,6 +122,7 @@ impl Host {
             recorder: Mutex::new(rec),
             record_enabled: AtomicBool::new(record),
             link_ok: AtomicBool::new(true),
+            active: AtomicBool::new(false),
             look: AtomicI64::new(look_sensitivity as i64),
             events: Mutex::new(Vec::new()),
             live: Mutex::new(Vec::new()),
@@ -133,12 +136,25 @@ impl Host {
                 host.logbook.put(draft, "pc");
             }
         }
+        if active {
+            host.activate();
+        }
+        let h = host.clone();
+        let _ = std::thread::Builder::new().name("host".into()).spawn(move || h.run());
+        host
+    }
+
+    /// Włącza serwer telefonów, rozgłaszanie i źródło danych (program odblokowany). Drugie wywołanie nic nie robi.
+    pub fn activate(self: &Arc<Self>) {
+        if self.active.swap(true, Ordering::SeqCst) {
+            return;
+        }
         // 47810 bywa zajęty (drugi program) albo zarezerwowany przez Windows (Hyper-V/WSL: „excludedportrange”,
         // błąd 10013) – wtedy kolejne porty, na końcu dowolny wolny. Telefon bierze port z ogłoszenia UDP.
         let candidates = (WEBSOCKET_PORT..WEBSOCKET_PORT + 10).chain(std::iter::once(0));
         let mut last_err = None;
         for p in candidates {
-            match host.server.start(p) {
+            match self.server.start(p) {
                 Ok(bound) => {
                     if bound != WEBSOCKET_PORT {
                         log::warn(&trf!("Port {port} niedostępny – serwer telefonów działa na porcie {bound}", port = WEBSOCKET_PORT));
@@ -150,11 +166,11 @@ impl Host {
             }
         }
         if let Some(e) = last_err {
-            host.link_ok.store(false, Ordering::SeqCst);
+            self.link_ok.store(false, Ordering::SeqCst);
             log::error(&trf!("Port {port} zajęty – telefony nie połączą się: {e}", port = WEBSOCKET_PORT));
         }
-        let weak = Arc::downgrade(&host);
-        *host._discovery.lock() = Some(Discovery::start(move || {
+        let weak = Arc::downgrade(self);
+        *self._discovery.lock() = Some(Discovery::start(move || {
             let (src, port) = match weak.upgrade() {
                 Some(h) => (h.server.source_name(), h.server.port()),
                 None => ("none", WEBSOCKET_PORT),
@@ -166,11 +182,33 @@ impl Host {
             let host = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".into());
             Some(proto::announce(version(), &host, port, &local_addresses(), src))
         }));
-        host.switch_source(simulation);
+        self.switch_source(self.simulation.load(Ordering::SeqCst));
         log::info(&trf!("Rozgłaszanie na UDP {port}", port = proto::DISCOVERY_PORT));
-        let h = host.clone();
-        let _ = std::thread::Builder::new().name("host".into()).spawn(move || h.run());
-        host
+    }
+
+    /// Utrata dostępu: zapisuje trwający lot w dzienniku, potem gasi źródło danych i serwer telefonów.
+    pub fn suspend(&self) {
+        if !self.active.swap(false, Ordering::SeqCst) {
+            return;
+        }
+        let unfinished = {
+            let mut r = self.recorder.lock();
+            if r.recording { r.finish(unix_ms()) } else { None }
+        };
+        if unfinished.is_some() {
+            self.finished(unfinished);
+        }
+        self.source().stop();
+        let idle: Arc<dyn FlightSource> = Arc::new(SimulationSource::new(self.axes.clone()));
+        *self.source.write() = idle;
+        *self.msfs.lock() = None;
+        *self.remote_src.lock() = None;
+        self.server.set_source(None);
+        *self._discovery.lock() = None;
+        self.server.stop();
+        self.live.lock().clear();
+        *self.last.lock() = None;
+        self.logbook.save_now();
     }
 
     pub fn source(&self) -> Arc<dyn FlightSource> {

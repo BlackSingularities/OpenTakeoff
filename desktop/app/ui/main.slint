@@ -28,6 +28,7 @@ import { Ribbon } from "ribbon.slint";
 import { TopBar } from "titlebar.slint";
 import { InstrWindow } from "popout.slint";
 import { HelpDialog, WelcomeDialog } from "dialogs.slint";
+import { AccessScreen } from "access.slint";
 import { LandingWindow, StreamWindow, OverlayWindow, StreamCell } from "overlays.slint";
 
 export { App, Theme, Icons, Tip, FeedbackWindow, LandingWindow, StreamWindow, OverlayWindow, InstrWindow, StreamCell, KV, LogV, EngineV, LampV, LiveV, FlightV, LandingV, MarkerV, LabelV, ChartV, DetailV, BarV, RowV, StatsV, AptV, RwyV, FreqV, GroupV, WxV, ProcV, LegV, DevV, OptV, ClSetV, ClListV, ClItemV, OfpV, OfpBarV, OfpSegV, OfpRowV, OfpAptV }
@@ -207,6 +208,10 @@ export component AppWindow inherits Window {
     }
     fs := FocusScope {
         key-pressed(e) => {
+            // Ekran aktywacji: skróty programu nie działają
+            if (App.access-state != 0) {
+                return reject;
+            }
             if (e.text == Key.F1) {
                 App.help-open = !App.help-open;
                 return accept;
@@ -273,7 +278,9 @@ export component AppWindow inherits Window {
             }
             reject
         }
-        VerticalLayout {
+        if App.access-state == 0: VerticalLayout {
+            width: parent.width;
+            height: parent.height;
             TopBar { }
             Rectangle {
                 height: 1px;
@@ -364,6 +371,10 @@ export component AppWindow inherits Window {
             }
             StatusBar { }
         }
+    }
+    if App.access-state != 0: AccessScreen {
+        width: parent.width;
+        height: parent.height;
     }
     // Uchwyty zmiany rozmiaru okna bez ramki
     if !App.maximized: TouchArea {
@@ -551,8 +562,8 @@ export component AppWindow inherits Window {
             }
         }
     }
-    if App.help-open: HelpDialog { }
-    if App.welcome-step >= 0: WelcomeDialog { }
+    if App.help-open && App.access-state == 0: HelpDialog { }
+    if App.welcome-step >= 0 && App.access-state == 0: WelcomeDialog { }
     // Dymek podpowiedzi (wspólny dla wszystkich kontrolek)
     if Tip.text != "" && Tip.shown == Tip.serial: Rectangle {
         x: min(Tip.x + 12px, root.width - self.width - 6px);
