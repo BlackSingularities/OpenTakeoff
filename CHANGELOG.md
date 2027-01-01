@@ -1,3 +1,9 @@
+## 3.15.1
+
+- Android: duży dziennik lotów nie zamyka już aplikacji przy zapisie, wczytywaniu, eksporcie i synchronizacji. Loty są zapisywane i czytane po kolei, więc potrzeba na to znacznie mniej pamięci.
+- Android: brak pamięci przy wczytywaniu nie jest już traktowany jak uszkodzony dziennik.
+- Android: szkic lotu jest usuwany dopiero po zapisaniu lotu w dzienniku, więc przerwany zapis nie gubi lotu.
+
 ## 3.15.0
 
 - Windows i Android: ruch VATSIM i IVAO na mapie. Włącza się w warstwach mapy (na Windows przycisk w grupie „Pogoda”). Widać samoloty z obu sieci, a lotniska z kontrolą albo ATIS mają zielony pierścień. Kliknięcie samolotu pokazuje typ, trasę, wysokość i prędkość, a kliknięcie lotniska częstotliwości i treść ATIS. Dane odświeżają się co minutę, bez konta.
