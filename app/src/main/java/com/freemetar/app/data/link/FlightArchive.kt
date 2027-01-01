@@ -2,13 +2,25 @@ package com.freemetar.app.data.link
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.math.roundToInt
@@ -44,8 +56,21 @@ data class TrackColumns(
 @Serializable
 private data class StoredFlight(val meta: FlightLog, val cols: TrackColumns)
 
+/**
+ * Zamienia lot na kolumny dopiero w chwili zapisu (i z powrotem od razu po odczycie), więc w pamięci
+ * są kolumny najwyżej jednego lotu, a nie całego dziennika.
+ */
+private object StoredFlightSerializer : KSerializer<FlightLog> {
+    private val stored = StoredFlight.serializer()
+    override val descriptor: SerialDescriptor = stored.descriptor
+    override fun serialize(encoder: Encoder, value: FlightLog) =
+        encoder.encodeSerializableValue(stored, StoredFlight(value.copy(track = emptyList()), FlightArchive.columns(value.track)))
+    override fun deserialize(decoder: Decoder): FlightLog =
+        decoder.decodeSerializableValue(stored).let { it.meta.copy(track = FlightArchive.track(it.cols)) }
+}
+
 @Serializable
-private data class ArchiveFile(val app: String = "OpenTakeoff", val format: String = "flights", val version: Int = 2, val flights: List<StoredFlight>)
+private data class ArchiveFile(val app: String = "OpenTakeoff", val format: String = "flights", val version: Int = 2, val flights: List<@Serializable(with = StoredFlightSerializer::class) FlightLog>)
 
 /** Wcześniejszy zapis (flights.json, wersja 1): tor jako lista obiektów. */
 @Serializable
@@ -55,8 +80,8 @@ private data class LegacyFile(val flights: List<FlightLog> = emptyList())
 object FlightArchive {
     private const val SCALE = 100_000.0
 
-    /** Najwięcej rozpakowanych danych: mały plik gzip nie może zająć całej pamięci telefonu. */
-    internal const val MAX_DECODED = 64 * 1024 * 1024
+    /** Najwięcej rozpakowanych danych z obcego pliku (tyle samo przyjmuje wersja na Windows). */
+    internal const val MAX_DECODED = 128 * 1024 * 1024
 
     fun columns(track: List<TrackPoint>): TrackColumns {
         if (track.isEmpty()) return TrackColumns()
@@ -91,33 +116,52 @@ object FlightArchive {
         }
     }
 
-    fun encode(flights: List<FlightLog>): ByteArray {
-        val file = ArchiveFile(flights = flights.map { StoredFlight(it.copy(track = emptyList()), columns(it.track)) })
-        val bytes = ByteArrayOutputStream()
-        GZIPOutputStream(bytes).bufferedWriter().use { it.write(LinkJson.encodeToString(ArchiveFile.serializer(), file)) }
-        return bytes.toByteArray()
+    fun encode(flights: List<FlightLog>): ByteArray = ByteArrayOutputStream().also { encodeTo(it, flights) }.toByteArray()
+
+    /** Zapis strumieniem: cały dziennik jako jeden napis JSON nie mieścił się w pamięci. Zamyka [out]. */
+    @OptIn(ExperimentalSerializationApi::class)
+    fun encodeTo(out: OutputStream, flights: List<FlightLog>) {
+        GZIPOutputStream(out).buffered().use { LinkJson.encodeToStream(ArchiveFile.serializer(), ArchiveFile(flights = flights), it) }
     }
 
-    private fun unpack(bytes: ByteArray): String = GZIPInputStream(ByteArrayInputStream(bytes)).use { input ->
-        val out = ByteArrayOutputStream()
+    /** Przerywa czytanie po [left] bajtach. */
+    private class Limited(input: InputStream, private var left: Long) : FilterInputStream(input) {
+        private fun count(n: Int) { left -= n; if (left < 0) throw IOException("Archiwum lotów po rozpakowaniu jest za duże") }
+        override fun read(): Int = super.read().also { if (it >= 0) count(1) }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) count(it) }
+    }
+
+    /** Czy w danych jest pole "cols", czyli nowy format (wersja 2). */
+    private fun hasColumns(input: InputStream): Boolean {
+        val key = "\"cols\"".toByteArray()
         val buf = ByteArray(64 * 1024)
+        var matched = 0
         while (true) {
             val n = input.read(buf)
-            if (n < 0) break
-            if (out.size() + n > MAX_DECODED) throw IOException("Archiwum lotów po rozpakowaniu przekracza $MAX_DECODED B")
-            out.write(buf, 0, n)
+            if (n < 0) return false
+            for (i in 0 until n) {
+                matched = if (buf[i] == key[matched]) matched + 1 else if (buf[i] == key[0]) 1 else 0
+                if (matched == key.size) return true
+            }
         }
-        out.toString("UTF-8")
     }
 
     /** Czyta archiwum (gzip) albo zwykły JSON — nowy lub stary format. Zły plik → wyjątek. */
-    fun decode(bytes: ByteArray): List<FlightLog> {
-        val gz = bytes.size > 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
-        val text = if (gz) unpack(bytes) else bytes.decodeToString()
-        return if (text.contains("\"cols\"")) {
-            LinkJson.decodeFromString(ArchiveFile.serializer(), text).flights.map { it.meta.copy(track = track(it.cols)) }
+    fun decode(bytes: ByteArray): List<FlightLog> = decode(MAX_DECODED.toLong()) { ByteArrayInputStream(bytes) }
+
+    /** Własny plik aplikacji — bez limitu rozmiaru, żeby duży dziennik zawsze dał się wczytać. */
+    fun decode(file: File): List<FlightLog> = decode(Long.MAX_VALUE) { file.inputStream() }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    private fun decode(limit: Long, source: () -> InputStream): List<FlightLog> {
+        val gz = source().use { it.read() == 0x1f && it.read() == 0x8b }
+        fun <T> read(block: (InputStream) -> T): T = source().use { raw ->
+            block(Limited(if (gz) GZIPInputStream(raw, 64 * 1024) else raw, limit))
+        }
+        return if (read(::hasColumns)) {
+            read { LinkJson.decodeFromStream(ArchiveFile.serializer(), it) }.flights
         } else {
-            LinkJson.decodeFromString(LegacyFile.serializer(), text).flights
+            read { LinkJson.decodeFromStream(LegacyFile.serializer(), it) }.flights
         }
     }
 
@@ -157,34 +201,39 @@ class FlightLogStore(private val context: Context) {
      * i dało się odzyskać loty.
      */
     private fun readOrSetAside(src: File): List<FlightLog> {
-        return runCatching { FlightArchive.decode(src.readBytes()) }.getOrElse {
+        return runCatching { FlightArchive.decode(src) }.getOrElse {
+            // Brak pamięci to nie uszkodzony plik: dziennik musi zostać na miejscu
+            if (it is OutOfMemoryError) throw it
             val aside = File(src.parentFile, "${src.name}.corrupt-${System.currentTimeMillis()}")
             if (!src.renameTo(aside)) runCatching { src.copyTo(aside, overwrite = true) }
             emptyList()
         }
     }
 
-    suspend fun save(list: List<FlightLog>) = withContext(Dispatchers.IO) {
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeBytes(FlightArchive.encode(list))
-        if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+    /** Zapisy po kolei: dwa naraz pisałyby do tego samego pliku tymczasowego. */
+    private val writing = Mutex()
+
+    private fun write(target: File, list: List<FlightLog>) {
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        FlightArchive.encodeTo(tmp.outputStream(), list)
+        if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
+    }
+
+    suspend fun save(list: List<FlightLog>) = writing.withLock { withContext(Dispatchers.IO) {
+        write(file, list)
         // Po pierwszym zapisie w nowym formacie stary plik nie jest już potrzebny
         if (legacy.exists()) legacy.delete()
         com.freemetar.app.widget.MetarWidget.rememberFlights(context, list)
-    }
+    } }
 
     private val draft = File(context.filesDir, "flight-in-progress.oab")
 
     /** Szkic trwającego lotu (nadpisywany co kilkadziesiąt sekund). */
-    suspend fun saveDraft(f: FlightLog) = withContext(Dispatchers.IO) {
-        val tmp = File(draft.parentFile, draft.name + ".tmp")
-        tmp.writeBytes(FlightArchive.encode(listOf(f)))
-        if (!tmp.renameTo(draft)) { draft.delete(); tmp.renameTo(draft) }
-    }
+    suspend fun saveDraft(f: FlightLog) = writing.withLock { withContext(Dispatchers.IO) { write(draft, listOf(f)) } }
 
     /** Szkic po poprzednim uruchomieniu (aplikacja zamknięta w trakcie lotu) albo null. */
     suspend fun takeDraft(): FlightLog? = withContext(Dispatchers.IO) {
-        if (!draft.exists()) null else runCatching { FlightArchive.decode(draft.readBytes()).firstOrNull() }.getOrNull()
+        if (!draft.exists()) null else runCatching { FlightArchive.decode(draft).firstOrNull() }.getOrNull()
     }
 
     suspend fun clearDraft() = withContext(Dispatchers.IO) { draft.delete(); Unit }

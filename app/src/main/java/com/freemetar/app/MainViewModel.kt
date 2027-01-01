@@ -208,7 +208,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun exportFlightArchive(ctx: android.content.Context, uri: Uri) = viewModelScope.launch {
         runCatching {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(com.freemetar.app.data.link.FlightArchive.encode(_flightLogs.value)) }
+                ctx.contentResolver.openOutputStream(uri, "wt")!!.use { com.freemetar.app.data.link.FlightArchive.encodeTo(it, _flightLogs.value) }
             }
         }.onSuccess { _flightMessage.value = loc("main_view_model.exported", flightCount(_flightLogs.value.size), _flightLogs.value.size) }
             .onFailure { _flightMessage.value = loc("main_view_model.file_not_saved", it.message) }
@@ -391,8 +391,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // Ten sam id co szkic — wpis końcowy zastępuje szkic, nie dubluje go
             _flightLogs.value = listOf(log) + _flightLogs.value.filterNot { it.id == log.id }
-            flightLogStore.clearDraft()
+            // Szkic znika dopiero po udanym zapisie, inaczej przerwany zapis gubiłby lot
             flightLogStore.save(_flightLogs.value)
+            flightLogStore.clearDraft()
             val route = "${log.from ?: "?"} → ${log.to ?: "?"}"
             _flightMessage.value = loc("main_view_model.flight_saved_min", route, log.durationMin)
         }

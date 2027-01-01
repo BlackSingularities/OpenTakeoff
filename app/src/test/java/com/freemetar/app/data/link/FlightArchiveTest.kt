@@ -33,6 +33,21 @@ class FlightArchiveTest {
         assertEquals(f.copy(track = emptyList()), back.copy(track = emptyList()))
     }
 
+    /** Zapis i odczyt idą strumieniem, lot po locie — kolejność, polskie znaki i układ pliku bez zmian. */
+    @Test
+    fun manyFlightsSurviveStreaming() {
+        val flights = (0 until 30).map { hourFlight("f$it", 1_700_000_000_000L + it * 7_200_000L).copy(aircraft = "Łoś \"$it\"") }
+        val file = java.io.File.createTempFile("flights", ".oab")
+        try {
+            FlightArchive.encodeTo(file.outputStream(), flights)
+            val head = java.util.zip.GZIPInputStream(file.inputStream()).bufferedReader().use { r -> CharArray(80).also { r.read(it) }.concatToString() }
+            assertTrue(head, head.startsWith("""{"app":"OpenTakeoff","format":"flights","version":2,"flights":[{"meta":{"id":"f0""""))
+            val back = FlightArchive.decode(file)
+            assertEquals(flights.map { it.copy(track = emptyList()) }, back.map { it.copy(track = emptyList()) })
+            back.forEach { assertEquals(3600, it.track.size) }
+        } finally { file.delete() }
+    }
+
     @Test
     fun rejectsDecompressionBomb() {
         val packed = java.io.ByteArrayOutputStream()
