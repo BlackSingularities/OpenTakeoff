@@ -68,7 +68,7 @@ jobs:
       - name: APK do publikacji
         run: cp app/build/outputs/apk/release/app-release.apk "OpenTakeoff-$APP_VERSION.apk"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: apk
           path: OpenTakeoff-*.apk
@@ -146,13 +146,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Podpisywanie instalatora nie powiodło się" }
           Remove-Item $pfx
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: out/OpenTakeoff-Setup-*.exe
 
       # Do odczytania adresów z raportów o awarii; nie trafia do wydania
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: symbole
           path: desktop/target/release/OpenTakeoff.pdb

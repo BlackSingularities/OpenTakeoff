@@ -72,7 +72,7 @@ jobs:
         if: always()
         run: cp headless.log shots/ 2>/dev/null || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: zrzuty-${{ matrix.lang }}
