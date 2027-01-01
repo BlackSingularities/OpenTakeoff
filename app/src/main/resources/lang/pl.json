@@ -1,5 +1,5 @@
 {
-  "about_section.a_free_app_for_flight_sim": "Donationware dla wirtualnych pilotów: bez reklam i subskrypcji, dostęp dla osób, które wspierają projekt.",
+  "about_section.a_free_app_for_flight_sim": "Dla wirtualnych pilotów, którzy wspierają projekt. Bez reklam i subskrypcji.",
   "about_section.about": "O aplikacji",
   "about_section.buy_me_a_coffee": "Postaw kawę",
   "about_section.check": "Sprawdź",
@@ -46,7 +46,7 @@
   "access.title": "Aktywuj OpenTakeoff",
   "access.too_many": "Za dużo prób. Spróbuj ponownie za 15 minut.",
   "access.what_text": "Aplikację może pobrać każdy, ale bez kodu z maila nie da się jej aktywować. Dostęp dostają osoby, które wsparły projekt. Przy wsparciu wpisz w wiadomości swój adres e-mail albo wyślij go na kontakt@redzikowski.com. Dopisuję go ręcznie, zwykle w ciągu doby.",
-  "access.what_title": "Donationware: pobierzesz swobodnie, uruchomisz z kodem z maila",
+  "access.what_title": "Aplikacja dla wspierających: pobierzesz ją swobodnie, a kod z maila ją aktywuje",
   "access.why_text": "Robię te aplikacje sam, po godzinach. Wkładałem w nie mnóstwo czasu bez żadnego zwrotu, a w zamian często dostawałem negatywne oceny. W takiej formie ta praca przestała być tego warta, więc rozwijam je dalej dla osób, które ją wspierają.",
   "access.why_title": "Dlaczego nie za darmo, jak dotąd?",
   "access.widget": "Aktywuj OpenTakeoff w aplikacji",

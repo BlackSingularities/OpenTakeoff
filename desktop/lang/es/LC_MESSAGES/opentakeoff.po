@@ -5743,8 +5743,8 @@ msgstr "Lista de vuelos (CSV)"
 msgid "Trasy (KML)"
 msgstr "Rutas (KML)"
 
-msgid "Donationware: pobierzesz swobodnie, uruchomisz z kodem z maila"
-msgstr "Donationware: descarga libre, activación con un código por correo"
+msgid "Aplikacja dla wspierających: pobierzesz ją swobodnie, a kod z maila ją aktywuje"
+msgstr "Hecha para quienes la apoyan: descarga libre, activación con un código por correo"
 
 msgid "Aplikację może pobrać każdy, ale bez kodu z maila nie da się jej aktywować. Dostęp dostają osoby, które wsparły projekt. Przy wsparciu wpisz w wiadomości swój adres e-mail albo wyślij go na kontakt@redzikowski.com. Dopisuję go ręcznie, zwykle w ciągu doby."
 msgstr "Cualquiera puede descargar la aplicación, pero no se puede activar sin un código recibido por correo. El acceso es para quienes han apoyado el proyecto. Al hacerlo, escribe tu correo en el mensaje o envíalo a kontakt@redzikowski.com. Lo añado a mano, normalmente en un día."

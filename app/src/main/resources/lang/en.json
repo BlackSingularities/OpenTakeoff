@@ -1,5 +1,5 @@
 {
-  "about_section.a_free_app_for_flight_sim": "Donationware for flight-sim pilots: no ads or subscriptions, access for people who support the project.",
+  "about_section.a_free_app_for_flight_sim": "For flight-sim pilots who support the project. No ads or subscriptions.",
   "about_section.about": "About",
   "about_section.buy_me_a_coffee": "Buy me a coffee",
   "about_section.check": "Check",
@@ -46,7 +46,7 @@
   "access.title": "Activate OpenTakeoff",
   "access.too_many": "Too many attempts. Try again in 15 minutes.",
   "access.what_text": "Anyone can download the app, but it cannot be activated without a code from an e-mail. Access is for people who have supported the project. Put your e-mail address in the message when you support, or send it to kontakt@redzikowski.com. I add it by hand, usually within a day.",
-  "access.what_title": "Donationware: free to download, activated with a code from an e-mail",
+  "access.what_title": "Made for supporters: free to download, activated with a code sent by e-mail",
   "access.why_text": "I make these apps alone, after hours. I put a great deal of time into them with nothing in return, and often got negative ratings instead. In that form the work was no longer worth it, so I keep developing them for the people who support it.",
   "access.why_title": "Why is it no longer simply free?",
   "access.widget": "Activate OpenTakeoff in the app",

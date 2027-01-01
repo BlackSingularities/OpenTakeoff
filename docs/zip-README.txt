@@ -1,6 +1,6 @@
 OpenTakeoff {VERSION}
 Cockpit, moving map and automatic logbook for MSFS 2020/2024 and X-Plane 11/12
-Donationware: activated with a code sent by e-mail (see section 5)
+Made for supporters: activated with a code sent by e-mail (see section 5)
 Design and development: redzikowski.com
 
 ==============================================================================
@@ -79,8 +79,8 @@ the old app: your logbook stays.
  5. SUPPORT THE PROJECT
 ==============================================================================
 
-OpenTakeoff is donationware. Anyone can download it, but it cannot be
-activated without a code sent by e-mail. Access is for people who have
+OpenTakeoff is made for the people who support it. Anyone can download it,
+but it cannot be activated without a code sent by e-mail. Access is for people who have
 supported the project:
 
   https://buycoffee.to/adamredzikowski
@@ -119,8 +119,8 @@ Android (opcjonalnie): skopiuj APK na telefon, otwórz i zezwól na instalację
 z tego źródła. W aplikacji: "Lot" -> wybierz komputer z listy (albo wpisz
 jego adres IP) -> wpisz 6-cyfrowy kod z karty "Telefony" w programie na PC.
 
-Donationware: aplikację może pobrać każdy, ale bez kodu z maila nie da się jej
-aktywować. Dostęp dostają osoby, które wsparły projekt. Swój adres e-mail wpisz
+Dla wspierających: aplikację może pobrać każdy, ale bez kodu z maila nie da się
+jej aktywować. Dostęp dostają osoby, które wsparły projekt. Swój adres e-mail wpisz
 w wiadomości przy wsparciu albo wyślij na kontakt@redzikowski.com. Dotychczasowe
 loty wyeksportujesz z ekranu aktywacji bez kodu.
 

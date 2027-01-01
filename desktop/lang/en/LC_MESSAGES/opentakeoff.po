@@ -5743,8 +5743,8 @@ msgstr "Flight list (CSV)"
 msgid "Trasy (KML)"
 msgstr "Routes (KML)"
 
-msgid "Donationware: pobierzesz swobodnie, uruchomisz z kodem z maila"
-msgstr "Donationware: free to download, activated with a code from an e-mail"
+msgid "Aplikacja dla wspierających: pobierzesz ją swobodnie, a kod z maila ją aktywuje"
+msgstr "Made for supporters: free to download, activated with a code sent by e-mail"
 
 msgid "Aplikację może pobrać każdy, ale bez kodu z maila nie da się jej aktywować. Dostęp dostają osoby, które wsparły projekt. Przy wsparciu wpisz w wiadomości swój adres e-mail albo wyślij go na kontakt@redzikowski.com. Dopisuję go ręcznie, zwykle w ciągu doby."
 msgstr "Anyone can download the app, but it cannot be activated without a code from an e-mail. Access is for people who have supported the project. Put your e-mail address in the message when you support, or send it to kontakt@redzikowski.com. I add it by hand, usually within a day."
